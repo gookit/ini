@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -174,6 +175,9 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 				secBuf.WriteByte('\n')
 			}
 		default: // k-v of the default section
+			if writeArray(buf, section, tpData) {
+				break
+			}
 			buf.WriteString(section + " = " + quoteValue(fmt.Sprint(tpData)) + "\n")
 		}
 	}
@@ -197,9 +201,31 @@ func writeAnyMap(buf *bytes.Buffer, data map[string]any) {
 				buf.WriteString(key + "[] = " + quoteValue(v) + "\n")
 			}
 		default: // k-v of the section
+			if writeArray(buf, key, tpData) {
+				continue
+			}
 			buf.WriteString(key + " = " + quoteValue(fmt.Sprint(tpData)) + "\n")
 		}
 	}
+}
+
+// writeArray writes a slice or array of any other element type, like []int64,
+// []float64 or []any, as `key[] = item` lines. fmt.Sprint would write it as
+// `key = [1 2]`, which reads back as one string. Returns false when v is not
+// such a value. A []byte is not treated as an array.
+func writeArray(buf *bytes.Buffer, key string, v any) bool {
+	rv := reflect.ValueOf(v)
+	if k := rv.Kind(); k != reflect.Slice && k != reflect.Array {
+		return false
+	}
+	if rv.Type().Elem().Kind() == reflect.Uint8 {
+		return false
+	}
+
+	for i := 0; i < rv.Len(); i++ {
+		buf.WriteString(key + "[] = " + quoteValue(fmt.Sprint(rv.Index(i).Interface())) + "\n")
+	}
+	return true
 }
 
 func encodeLite(data map[string]map[string]string, opts *EncodeOptions) (out []byte, err error) {
