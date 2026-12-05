@@ -2,6 +2,7 @@ package ini_test
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,6 +43,47 @@ func TestWriteToLoadStringsRoundTrip(t *testing.T) {
 	for k, orig := range vals {
 		is.Eq(orig, c2.Get("sec."+k), "value %q corrupted on round-trip", k)
 	}
+}
+
+// issue #122: a value with line breaks was written verbatim, so user input could add
+// sections and keys of its own that load back as real settings. A value the encoder
+// can write as a block must reload unchanged and add nothing; a value that no block
+// delimiter can hold is reported instead of being written.
+func TestWriteToNoConfigInjection(t *testing.T) {
+	is := assert.New(t)
+
+	for _, payload := range []string{
+		"alice\n[admin]\nrole = root",
+		"alice\r\n[admin]\r\nrole = root",
+		"alice\n\"\"\"\n[admin]\nrole = root",
+		"alice\n'''\n[admin]\nrole = root",
+		"alice\n\"\"\"'''\n[admin]\nrole = root",
+		"alice\n[admin]\nrole = root\nend'''",
+	} {
+		c := ini.New()
+		is.NoErr(c.Set("user.name", payload))
+		is.NoErr(c.Set("user.role", "guest"))
+
+		var buf bytes.Buffer
+		_, err := c.WriteTo(&buf)
+		is.NoErr(err)
+
+		r := ini.New()
+		is.NoErr(r.LoadStrings(buf.String()))
+		is.Eq("", r.Get("admin.role"), "payload %q injected a section, written:\n%s", payload, buf.String())
+		is.Eq("guest", r.Get("user.role"), "payload %q moved a key, written:\n%s", payload, buf.String())
+	}
+
+	// no block delimiter survives this value: the write fails instead of leaking keys
+	c := ini.New()
+	is.NoErr(c.Set("user.name", "a\nb'''\nc\"\"\""))
+	is.NoErr(c.Set("user.role", "guest"))
+
+	var buf bytes.Buffer
+	_, err := c.WriteTo(&buf)
+	is.Err(err)
+	is.True(errors.Is(err, ini.ErrUnsafeValue), "err: %v", err)
+	is.Eq("", buf.String())
 }
 
 // A value with a line break was written verbatim, so its second line made the

@@ -37,25 +37,60 @@ func needQuote(v string) bool {
 	return false
 }
 
+// ErrUnsafeValue reports a value that the encoder cannot write so that it reads
+// back as the same value: it holds line breaks and no multi-line delimiter is safe
+// for it, or its first line is read as a backslash continuation instead of a block.
+// The value is dropped instead of being written in a form that can add sections or
+// keys of its own on reload.
+var ErrUnsafeValue = errors.New("ini: value cannot be written safely")
+
 // quoteValue wraps a value that would otherwise be corrupted on reload. It picks
 // a quote style whose opening pair the parser won't read as a multi-line marker;
 // the parser strips exactly this pair, so the round-trip is exact. Values that
 // already survive verbatim are returned unchanged.
-func quoteValue(v string) string {
+func quoteValue(v string) (string, error) {
 	// a value with line breaks can only be read back as a multi-line block.
 	if strings.Contains(v, "\n") {
-		if strings.Contains(v, `"""`) {
-			return "'''" + v + "'''"
-		}
-		return `"""` + v + `"""`
+		return quoteMultiLine(v)
 	}
 	if !needQuote(v) {
-		return v
+		return v, nil
 	}
 	if strings.HasPrefix(v, `""`) {
-		return "'" + v + "'"
+		return "'" + v + "'", nil
 	}
-	return `"` + v + `"`
+	return `"` + v + `"`, nil
+}
+
+// quoteMultiLine writes a value with line breaks as a block. The reader starts the
+// block at the leading mark and ends it at the first line whose trimmed text ends
+// with that mark, so the mark must not end a value line — otherwise the rest of the
+// value is read as INI text and can add sections and keys of its own (issue #122).
+// The first line also must not end with a backslash, which the reader takes as a
+// backslash continuation instead of a block start.
+func quoteMultiLine(v string) (string, error) {
+	lines := strings.Split(v, "\n")
+	if strings.HasSuffix(lines[0], `\`) {
+		return "", fmt.Errorf("%w: the first line ends with a backslash", ErrUnsafeValue)
+	}
+
+	for _, mark := range []string{`"""`, "'''"} {
+		if !anyLineEndsWith(lines[1:], mark) {
+			return mark + v + mark, nil
+		}
+	}
+	return "", fmt.Errorf("%w: a line ends with every multi-line delimiter", ErrUnsafeValue)
+}
+
+// anyLineEndsWith reports whether the trimmed text of a line ends with mark. The
+// reader trims a line before it looks for the closing mark.
+func anyLineEndsWith(lines []string, mark string) bool {
+	for _, ln := range lines {
+		if strings.HasSuffix(strings.TrimSpace(ln), mark) {
+			return true
+		}
+	}
+	return false
 }
 
 type EncodeOptions struct {
@@ -160,25 +195,42 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 			}
 		case []string: // array of the default section
 			for _, v := range tpData {
-				buf.WriteString(section + "[] = " + quoteValue(v) + "\n")
+				qv, qErr := quoteValue(v)
+				if qErr != nil {
+					return nil, qErr
+				}
+				buf.WriteString(section + "[] = " + qv + "\n")
 			}
 		// case map[string]string: // is section
 		case map[string]any: // is section
 			if section != defSecName {
 				secBuf.WriteString("[" + section + "]\n")
-				writeAnyMap(secBuf, tpData)
+				if wErr := writeAnyMap(secBuf, tpData); wErr != nil {
+					return nil, wErr
+				}
 			} else {
-				writeAnyMap(buf, tpData)
+				if wErr := writeAnyMap(buf, tpData); wErr != nil {
+					return nil, wErr
+				}
 			}
 
 			if idx < maxLn {
 				secBuf.WriteByte('\n')
 			}
 		default: // k-v of the default section
-			if writeArray(buf, section, tpData) {
+			wrote, wErr := writeArray(buf, section, tpData)
+			if wErr != nil {
+				return nil, wErr
+			}
+			if wrote {
 				break
 			}
-			buf.WriteString(section + " = " + quoteValue(fmt.Sprint(tpData)) + "\n")
+
+			qv, qErr := quoteValue(fmt.Sprint(tpData))
+			if qErr != nil {
+				return nil, qErr
+			}
+			buf.WriteString(section + " = " + qv + "\n")
 		}
 	}
 
@@ -189,7 +241,7 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 	return
 }
 
-func writeAnyMap(buf *bytes.Buffer, data map[string]any) {
+func writeAnyMap(buf *bytes.Buffer, data map[string]any) error {
 	for key, item := range data {
 		switch tpData := item.(type) {
 		case []int:
@@ -198,34 +250,52 @@ func writeAnyMap(buf *bytes.Buffer, data map[string]any) {
 			}
 		case []string: // array of the default section
 			for _, v := range tpData {
-				buf.WriteString(key + "[] = " + quoteValue(v) + "\n")
+				qv, qErr := quoteValue(v)
+				if qErr != nil {
+					return qErr
+				}
+				buf.WriteString(key + "[] = " + qv + "\n")
 			}
 		default: // k-v of the section
-			if writeArray(buf, key, tpData) {
+			wrote, wErr := writeArray(buf, key, tpData)
+			if wErr != nil {
+				return wErr
+			}
+			if wrote {
 				continue
 			}
-			buf.WriteString(key + " = " + quoteValue(fmt.Sprint(tpData)) + "\n")
+
+			qv, qErr := quoteValue(fmt.Sprint(tpData))
+			if qErr != nil {
+				return qErr
+			}
+			buf.WriteString(key + " = " + qv + "\n")
 		}
 	}
+	return nil
 }
 
 // writeArray writes a slice or array of any other element type, like []int64,
 // []float64 or []any, as `key[] = item` lines. fmt.Sprint would write it as
 // `key = [1 2]`, which reads back as one string. Returns false when v is not
 // such a value. A []byte is not treated as an array.
-func writeArray(buf *bytes.Buffer, key string, v any) bool {
+func writeArray(buf *bytes.Buffer, key string, v any) (bool, error) {
 	rv := reflect.ValueOf(v)
 	if k := rv.Kind(); k != reflect.Slice && k != reflect.Array {
-		return false
+		return false, nil
 	}
 	if rv.Type().Elem().Kind() == reflect.Uint8 {
-		return false
+		return false, nil
 	}
 
 	for i := 0; i < rv.Len(); i++ {
-		buf.WriteString(key + "[] = " + quoteValue(fmt.Sprint(rv.Index(i).Interface())) + "\n")
+		qv, qErr := quoteValue(fmt.Sprint(rv.Index(i).Interface()))
+		if qErr != nil {
+			return true, qErr
+		}
+		buf.WriteString(key + "[] = " + qv + "\n")
 	}
-	return true
+	return true, nil
 }
 
 func encodeLite(data map[string]map[string]string, opts *EncodeOptions) (out []byte, err error) {
@@ -251,7 +321,9 @@ func encodeLite(data map[string]map[string]string, opts *EncodeOptions) (out []b
 
 	// first, write default section values
 	if defSec, ok := data[defSecName]; ok {
-		writeStrMap(buf, defSec, defSecName, opts)
+		if wErr := writeStrMap(buf, defSec, defSecName, opts); wErr != nil {
+			return nil, wErr
+		}
 		buf.WriteByte('\n')
 	}
 
@@ -268,7 +340,9 @@ func encodeLite(data map[string]map[string]string, opts *EncodeOptions) (out []b
 		}
 
 		buf.WriteString("[" + section + "]\n")
-		writeStrMap(buf, data[section], section, opts)
+		if wErr := writeStrMap(buf, data[section], section, opts); wErr != nil {
+			return nil, wErr
+		}
 
 		if idx < maxLn {
 			buf.WriteByte('\n')
@@ -279,7 +353,7 @@ func encodeLite(data map[string]map[string]string, opts *EncodeOptions) (out []b
 	return
 }
 
-func writeStrMap(buf *bytes.Buffer, strMap map[string]string, section string, opts *EncodeOptions) {
+func writeStrMap(buf *bytes.Buffer, strMap map[string]string, section string, opts *EncodeOptions) error {
 	sortedKeys := make([]string, 0, len(strMap))
 	for key := range strMap {
 		sortedKeys = append(sortedKeys, key)
@@ -297,6 +371,12 @@ func writeStrMap(buf *bytes.Buffer, strMap map[string]string, section string, op
 		if val1, ok := opts.RawValueMap[keyPath]; ok {
 			value = val1
 		}
-		buf.WriteString(key + " = " + quoteValue(value) + "\n")
+
+		qv, qErr := quoteValue(value)
+		if qErr != nil {
+			return fmt.Errorf("%s: %w", keyPath, qErr)
+		}
+		buf.WriteString(key + " = " + qv + "\n")
 	}
+	return nil
 }

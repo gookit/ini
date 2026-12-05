@@ -397,6 +397,13 @@ func (c *Ini) WriteToFile(file string) (int64, error) {
 	return c.WriteTo(fd)
 }
 
+// ErrUnsafeValue is reported by WriteTo (and the parser Encode* funcs) for a value
+// that cannot be written so that it reads back as the same value: it holds line
+// breaks and no multi-line delimiter is safe for it, or its first line is read as a
+// backslash continuation. Such a value is dropped instead of being written in a form
+// that can add sections and keys of its own on reload.
+var ErrUnsafeValue = parser.ErrUnsafeValue
+
 // WriteTo out an INI File representing the current state to a writer.
 func (c *Ini) WriteTo(out io.Writer) (n int64, err error) {
 	mp := make(map[string]map[string]string, len(c.data))

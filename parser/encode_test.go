@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -224,15 +225,53 @@ var verbatimValues = []string{
 func TestQuoteValue(t *testing.T) {
 	is := assert.New(t)
 	for _, v := range verbatimValues {
-		is.Eq(v, quoteValue(v))
+		qv, err := quoteValue(v)
+		is.NoErr(err)
+		is.Eq(v, qv)
 	}
-	is.Eq(`""quoted""`, quoteValue(`"quoted"`))
-	is.Eq(`"'quoted'"`, quoteValue("'quoted'"))
-	is.Eq(`"  leading"`, quoteValue("  leading"))
-	is.Eq(`"C:\path\"`, quoteValue(`C:\path\`))
-	is.Eq(`'"""'`, quoteValue(`"""`)) // single-quote fallback: `"`-wrap would start a `"""` block
-	is.Eq("\"\"\"line1\nline2\"\"\"", quoteValue("line1\nline2"))
-	is.Eq("'''a\"\"\"\nb'''", quoteValue("a\"\"\"\nb"))
+
+	tests := []struct{ in, want string }{
+		{`"quoted"`, `""quoted""`},
+		{"'quoted'", `"'quoted'"`},
+		{"  leading", `"  leading"`},
+		{`C:\path\`, `"C:\path\"`},
+		{`"""`, `'"""'`}, // single-quote fallback: `"`-wrap would start a `"""` block
+		{"line1\nline2", "\"\"\"line1\nline2\"\"\""},
+		// a `"""` inside a line does not end a block, so the `"""` wrapper still fits
+		{"a\"\"\"\nb", "\"\"\"a\"\"\"\nb\"\"\""},
+		// a line that ends with `"""` closes the block, so the other delimiter is used
+		{"a\nb\"\"\"", "'''a\nb\"\"\"'''"},
+		{"a\nb'''", "\"\"\"a\nb'''\"\"\""},
+		// a `'''` at the end of a line only matters for the `'''` wrapper, so this
+		// value still fits a `"""` block (the #122 payload stays a plain value)
+		{"alice\n\"\"\"'''\n[admin]\nrole = root", "\"\"\"alice\n\"\"\"'''\n[admin]\nrole = root\"\"\""},
+	}
+	for _, tt := range tests {
+		got, err := quoteValue(tt.in)
+		is.NoErr(err)
+		is.Eq(tt.want, got, "input %q", tt.in)
+	}
+}
+
+// A value that no multi-line delimiter can survive, or whose first line is read as a
+// backslash continuation, is reported instead of being written in a form that can add
+// sections and keys of its own on reload (issue #122).
+func TestQuoteValue_unsafe(t *testing.T) {
+	is := assert.New(t)
+	for _, v := range []string{
+		"a\nb'''\nc\"\"\"", // a line ends with both delimiters
+		"C:\\dir\\\nnext",  // first line ends with a backslash
+	} {
+		out, err := quoteValue(v)
+		is.Eq("", out)
+		is.Err(err)
+		is.True(errors.Is(err, ErrUnsafeValue), "value %q: %v", v, err)
+	}
+
+	// the encoder reports it as well
+	_, err := EncodeLite(map[string]map[string]string{"sec": {"k": "a\nb'''\nc\"\"\""}})
+	is.Err(err)
+	is.True(errors.Is(err, ErrUnsafeValue), "err: %v", err)
 }
 
 func TestEncodeLiteRoundTrip(t *testing.T) {
