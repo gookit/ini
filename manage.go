@@ -99,7 +99,7 @@ func Int(key string, defVal ...int) int { return dc.Int(key, defVal...) }
 
 // Int get a int value, if not found return default value
 func (c *Ini) Int(key string, defVal ...int) (value int) {
-	i64, exist := c.tryInt64(key)
+	i64, exist := c.tryInt64(key, strconv.IntSize)
 
 	if exist {
 		value = int(i64)
@@ -134,7 +134,7 @@ func Int64(key string, defVal ...int64) int64 { return dc.Int64(key, defVal...) 
 
 // Int64 get a int value, if not found return default value
 func (c *Ini) Int64(key string, defVal ...int64) (value int64) {
-	value, exist := c.tryInt64(key)
+	value, exist := c.tryInt64(key, 64)
 
 	if !exist && len(defVal) > 0 {
 		value = defVal[0]
@@ -143,13 +143,13 @@ func (c *Ini) Int64(key string, defVal ...int64) (value int64) {
 }
 
 // try get a int64 value by given key
-func (c *Ini) tryInt64(key string) (value int64, ok bool) {
+func (c *Ini) tryInt64(key string, bitSize int) (value int64, ok bool) {
 	strVal, ok := c.GetValue(key)
 	if !ok {
 		return
 	}
 
-	value, err := strconv.ParseInt(strVal, 10, 0)
+	value, err := strconv.ParseInt(strVal, 10, bitSize)
 	if err != nil {
 		c.err = err
 	}

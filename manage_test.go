@@ -1,12 +1,31 @@
 package ini_test
 
 import (
+	"errors"
 	"fmt"
+	"strconv"
 	"testing"
 
 	"github.com/gookit/goutil/x/assert"
 	"github.com/gookit/ini/v2"
 )
+
+func TestInt64UsesFullWidth(t *testing.T) {
+	for _, value := range []int64{0, 123, 1 << 31, -(1 << 31) - 1, 1<<63 - 1, -1 << 63} {
+		t.Run(fmt.Sprint(value), func(t *testing.T) {
+			c := ini.New()
+			assert.NoErr(t, c.Set("value", value))
+			assert.Eq(t, value, c.Int64("value"))
+			assert.NoErr(t, c.Error())
+		})
+	}
+
+	c := ini.New()
+	assert.Eq(t, int64(1<<40), c.Int64("missing", 1<<40))
+	assert.NoErr(t, c.Set("value", strconv.FormatUint(uint64(1)<<(strconv.IntSize-1), 10)))
+	assert.Eq(t, int(^uint(0)>>1), c.Int("value"))
+	assert.True(t, errors.Is(c.Error(), strconv.ErrRange), "err: %v", c.Error())
+}
 
 func TestIni_Get(t *testing.T) {
 	is := assert.New(t)
