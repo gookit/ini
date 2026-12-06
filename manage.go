@@ -333,6 +333,7 @@ func (c *Ini) SetSection(name string, values map[string]string) (err error) {
 		return errReadonly
 	}
 
+	c.ensureInit()
 	name = c.formatKey(name)
 	for key := range values {
 		if c.opts.IgnoreCase {
@@ -358,6 +359,7 @@ func (c *Ini) NewSection(name string, values map[string]string) (err error) {
 		return errReadonly
 	}
 
+	c.ensureInit()
 	name = c.formatKey(name)
 	if c.opts.IgnoreCase {
 		values = mapKeyToLower(values)

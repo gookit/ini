@@ -46,6 +46,30 @@ func TestNewSectionNormalizesName(t *testing.T) {
 	}
 }
 
+func TestSectionWritesInitializeVariables(t *testing.T) {
+	for _, write := range []string{"SetSection", "NewSection"} {
+		for _, read := range []string{"Get", "StringMap"} {
+			t.Run(write+"/"+read, func(t *testing.T) {
+				c := ini.NewWithOptions(ini.ParseVar)
+				set := c.SetSection
+				if write == "NewSection" {
+					set = c.NewSection
+				}
+				assert.NoErr(t, set("service", map[string]string{
+					"host": "example.test", "url": "https://%(host)s",
+				}))
+				assert.NotPanics(t, func() {
+					if read == "Get" {
+						assert.Eq(t, "https://example.test", c.Get("service.url"))
+					} else {
+						assert.Eq(t, "https://example.test", c.StringMap("service")["url"])
+					}
+				})
+			})
+		}
+	}
+}
+
 func TestIni_Get(t *testing.T) {
 	is := assert.New(t)
 
