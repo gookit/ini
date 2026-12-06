@@ -16,6 +16,8 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+
+	"github.com/gookit/goutil/maputil"
 )
 
 // some default constants
@@ -221,6 +223,20 @@ func (c *Ini) LoadData(data map[string]Section) (err error) {
 	c.ensureInit()
 
 	if len(c.data) == 0 {
+		if c.opts.IgnoreCase && len(data) > 0 {
+			normalized := make(map[string]Section, len(data))
+			for name, values := range data {
+				// Default-section lookups use the configured name verbatim.
+				if name != c.opts.DefSection {
+					name = c.formatKey(name)
+				}
+				if normalized[name] == nil && values != nil {
+					normalized[name] = make(Section, len(values))
+				}
+				normalized[name] = maputil.MergeStringMap(values, normalized[name], true)
+			}
+			data = normalized
+		}
 		c.data = data
 		return
 	}
