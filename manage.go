@@ -358,8 +358,8 @@ func (c *Ini) NewSection(name string, values map[string]string) (err error) {
 		return errReadonly
 	}
 
+	name = c.formatKey(name)
 	if c.opts.IgnoreCase {
-		name = strings.ToLower(name)
 		values = mapKeyToLower(values)
 	}
 	for key := range c.data[name] {
