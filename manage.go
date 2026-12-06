@@ -388,13 +388,19 @@ func (c *Ini) PrettyJSON() string {
 
 // WriteToFile write config data to a file
 func (c *Ini) WriteToFile(file string) (int64, error) {
+	bs, err := c.encode()
+	if err != nil {
+		return 0, err
+	}
+
 	fd, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0664)
 	if err != nil {
 		return 0, err
 	}
 
 	defer fd.Close()
-	return c.WriteTo(fd)
+	n, err := fd.Write(bs)
+	return int64(n), err
 }
 
 // ErrUnsafeValue is reported by WriteTo (and the parser Encode* funcs) for a value
@@ -406,6 +412,17 @@ var ErrUnsafeValue = parser.ErrUnsafeValue
 
 // WriteTo out an INI File representing the current state to a writer.
 func (c *Ini) WriteTo(out io.Writer) (n int64, err error) {
+	bs, err := c.encode()
+	if err != nil {
+		return 0, err
+	}
+
+	var ni int
+	ni, err = out.Write(bs)
+	return int64(ni), err
+}
+
+func (c *Ini) encode() ([]byte, error) {
 	mp := make(map[string]map[string]string, len(c.data))
 	for group, secMp := range c.data {
 		values := make(map[string]string, len(secMp))
@@ -418,18 +435,11 @@ func (c *Ini) WriteTo(out io.Writer) (n int64, err error) {
 		mp[group] = values
 	}
 
-	bs, err := parser.EncodeWith(mp, &parser.EncodeOptions{
+	return parser.EncodeWith(mp, &parser.EncodeOptions{
 		Comments:      c.comments,
 		DefSection:    c.opts.DefSection,
 		AddExportDate: true,
 	})
-	if err != nil {
-		return 0, err
-	}
-
-	var ni int
-	ni, err = out.Write(bs)
-	return int64(ni), err
 }
 
 /*************************************************************

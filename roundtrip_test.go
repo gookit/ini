@@ -3,6 +3,7 @@ package ini_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,6 +44,49 @@ func TestWriteToLoadStringsRoundTrip(t *testing.T) {
 	for k, orig := range vals {
 		is.Eq(orig, c2.Get("sec."+k), "value %q corrupted on round-trip", k)
 	}
+}
+
+func TestWriteToFilePreservesTargetOnEncodeError(t *testing.T) {
+	for name, value := range map[string]string{
+		"no_block_delimiter":   "a\nb'''\nc\"\"\"",
+		"first_line_backslash": "a\\\nb",
+	} {
+		for _, existing := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/existing=%v", name, existing), func(t *testing.T) {
+				file := filepath.Join(t.TempDir(), "config.ini")
+				const original = "[service]\nname = working\n"
+				if existing {
+					assert.NoErr(t, os.WriteFile(file, []byte(original), 0600))
+				}
+				c := ini.New()
+				assert.NoErr(t, c.Set("service.name", value))
+				n, err := c.WriteToFile(file)
+				assert.Eq(t, int64(0), n)
+				assert.True(t, errors.Is(err, ini.ErrUnsafeValue), "err: %v", err)
+				after, readErr := os.ReadFile(file)
+				if existing {
+					assert.NoErr(t, readErr)
+					assert.Eq(t, original, string(after))
+				} else {
+					assert.True(t, os.IsNotExist(readErr), "readErr: %v", readErr)
+				}
+			})
+		}
+	}
+	t.Run("valid_overwrite", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "config.ini")
+		assert.NoErr(t, os.WriteFile(file, []byte("[service]\nname = old\n"), 0600))
+		c := ini.New()
+		assert.NoErr(t, c.Set("service.name", "new"))
+		n, err := c.WriteToFile(file)
+		assert.NoErr(t, err)
+		after, readErr := os.ReadFile(file)
+		assert.NoErr(t, readErr)
+		assert.Eq(t, int64(len(after)), n)
+		reloaded := ini.New()
+		assert.NoErr(t, reloaded.LoadStrings(string(after)))
+		assert.Eq(t, "new", reloaded.Get("service.name"))
+	})
 }
 
 // issue #122: a value with line breaks was written verbatim, so user input could add
