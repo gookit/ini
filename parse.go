@@ -46,7 +46,7 @@ func (c *Ini) valueCollector(section, key, val string, _ bool) {
 		val = strings.ReplaceAll(val, `\n`, "\n")
 	}
 
-	if sec, ok := c.data[section]; ok {
+	if sec, ok := c.data[section]; ok && sec != nil {
 		sec[key] = val
 		c.data[section] = sec
 	} else {
