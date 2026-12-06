@@ -485,3 +485,41 @@ func exportINI(t *testing.T, c *ini.Ini) string {
 	}
 	return output.String()
 }
+
+// The reader trims the line that carries the closing mark before it looks for the
+// mark, so a value whose last line starts with a space came back without it, and a
+// last line that holds only spaces came back empty. No block delimiter can hold
+// those values, so the write is reported instead of silently changing them.
+func TestWriteToRefusesIndentedClosingLine(t *testing.T) {
+	is := assert.New(t)
+
+	for _, payload := range []string{
+		"a\n ",
+		"a\n\t",
+		"line1\n  line2",
+		"  lead\n  trail  ",
+	} {
+		c := ini.New()
+		is.NoErr(c.Set("sec.text", payload))
+
+		var buf bytes.Buffer
+		_, err := c.WriteTo(&buf)
+		is.Err(err)
+		is.True(errors.Is(err, ini.ErrUnsafeValue), "payload %q err: %v", payload, err)
+		is.Eq("", buf.String(), "payload %q", payload)
+	}
+
+	// the same shapes with a plain closing line still write and reload unchanged
+	c := ini.New()
+	is.NoErr(c.Set("sec.text", "line1\n  line2\n"))
+	is.NoErr(c.Set("sec.after", "ok"))
+
+	var buf bytes.Buffer
+	_, err := c.WriteTo(&buf)
+	is.NoErr(err)
+
+	c2 := ini.New()
+	is.NoErr(c2.LoadStrings(buf.String()))
+	is.Eq("line1\n  line2\n", c2.Get("sec.text"))
+	is.Eq("ok", c2.Get("sec.after"))
+}

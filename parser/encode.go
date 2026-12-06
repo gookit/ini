@@ -73,6 +73,12 @@ func quoteMultiLine(v string) (string, error) {
 	if strings.HasSuffix(lines[0], `\`) {
 		return "", fmt.Errorf("%w: the first line ends with a backslash", ErrUnsafeValue)
 	}
+	// The reader trims the line that carries the closing mark before it looks for
+	// the mark, so the last line comes back without its leading spaces, and a last
+	// line that holds only spaces comes back empty.
+	if last := lines[len(lines)-1]; last != "" && strings.TrimLeft(last, " \t") != last {
+		return "", fmt.Errorf("%w: the last line starts with a space", ErrUnsafeValue)
+	}
 
 	for _, mark := range []string{`"""`, "'''"} {
 		if !anyLineEndsWith(lines[1:], mark) {
