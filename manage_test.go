@@ -27,6 +27,25 @@ func TestInt64UsesFullWidth(t *testing.T) {
 	assert.True(t, errors.Is(c.Error(), strconv.ErrRange), "err: %v", c.Error())
 }
 
+func TestNewSectionNormalizesName(t *testing.T) {
+	for _, ignoreCase := range []bool{false, true} {
+		for _, name := range []string{"Service", " Service ", ".Service."} {
+			t.Run(fmt.Sprintf("ignoreCase=%v/name=%q", ignoreCase, name), func(t *testing.T) {
+				c := ini.NewWithOptions(func(o *ini.Options) { o.IgnoreCase = ignoreCase })
+				assert.NoErr(t, c.NewSection("Service", map[string]string{"old": "remove"}))
+				sectionCount := len(c.Data())
+				values := ini.Section{"name": "api"}
+				assert.NoErr(t, c.NewSection(name, values))
+				assert.True(t, c.HasSection(name))
+				assert.Eq(t, "api", c.Get("Service.name"))
+				assert.False(t, c.HasKey("Service.old"))
+				assert.Eq(t, values, c.Section(name))
+				assert.Eq(t, sectionCount, len(c.Data()))
+			})
+		}
+	}
+}
+
 func TestIni_Get(t *testing.T) {
 	is := assert.New(t)
 
