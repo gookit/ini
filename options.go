@@ -20,7 +20,8 @@ type Options struct {
 	// VarClose var right close char. default ")s"
 	VarClose string
 
-	// IgnoreCase ignore key name case. default False
+	// IgnoreCase ignore section and key name case. default False.
+	// LoadData stores lowercase names; the initial load preserves the configured default-section name.
 	IgnoreCase bool
 	// DefSection default section name. default "__default", it's allow empty string.
 	DefSection string
@@ -67,7 +68,8 @@ func ParseVar(opts *Options) { opts.ParseVar = true }
 //	ini.NewWithOptions(ini.ParseEnv)
 func ParseEnv(opts *Options) { opts.ParseEnv = true }
 
-// IgnoreCase for get/set value by key
+// IgnoreCase for get/set value by section and key, stored in lowercase.
+// The initial LoadData call preserves the configured default-section name.
 func IgnoreCase(opts *Options) { opts.IgnoreCase = true }
 
 // ReplaceNl for parse

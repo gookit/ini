@@ -232,6 +232,43 @@ func TestLoadDataInitialIgnoreCase(t *testing.T) {
 	assert.Eq(t, "", c.Get("service.port"))
 }
 
+func TestLoadDataIgnoreCaseCollisions(t *testing.T) {
+	data := map[string]ini.Section{
+		"Service": {"PORT": "1111", "ONLY": "preserved"},
+		"service": {"PORT": "2222"},
+		"Keys":    {"VALUE": "upper", "value": "lower"},
+	}
+	for _, mode := range []string{"initial", "readonly", "subsequent"} {
+		t.Run(mode, func(t *testing.T) {
+			for i := 0; i < 300; i++ {
+				c := ini.NewWithOptions(ini.IgnoreCase, func(o *ini.Options) { o.Readonly = mode == "readonly" })
+				if mode == "subsequent" {
+					assert.NoErr(t, c.LoadData(map[string]ini.Section{"other": {"key": "value"}}))
+				}
+				assert.NoErr(t, c.LoadData(data))
+				if got := c.Get("service.port"); got != "2222" {
+					t.Fatalf("load %d: section collision chose %q; want 2222", i, got)
+				}
+				if got := c.Get("keys.value"); got != "lower" {
+					t.Fatalf("load %d: key collision chose %q; want lower", i, got)
+				}
+				assert.Eq(t, "preserved", c.Get("service.only"))
+				assert.Eq(t, "1111", data["Service"]["PORT"])
+				assert.Eq(t, "upper", data["Keys"]["VALUE"])
+				if i == 0 {
+					assert.Eq(t, ini.Section{"port": "2222", "only": "preserved"}, c.Data()["service"])
+					assert.NotContains(t, c.SectionKeys(false), "Service")
+					var output bytes.Buffer
+					_, err := c.WriteTo(&output)
+					assert.NoErr(t, err)
+					assert.Contains(t, output.String(), "[service]")
+					assert.NotContains(t, output.String(), "[Service]")
+				}
+			}
+		})
+	}
+}
+
 func TestIgnoreCase(t *testing.T) {
 	is := assert.New(t)
 	conf := ini.NewWithOptions(ini.IgnoreCase)
