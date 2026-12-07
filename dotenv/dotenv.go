@@ -243,9 +243,10 @@ func loadFile(file string) (err error) {
 	//noinspection GoUnhandledErrorResult
 	defer fd.Close()
 
-	// parse file contents
+	// parse file contents. NOTE: the reader drops a leading UTF-8 BOM, which would
+	// otherwise become part of the first key.
 	p := parser.NewLite(parser.InlineComment)
-	if _, err = p.ParseFrom(bufio.NewScanner(fd)); err != nil {
+	if _, err = p.ParseFrom(bufio.NewScanner(parser.NewBOMStrippedReader(fd))); err != nil {
 		return
 	}
 

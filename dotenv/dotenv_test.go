@@ -3,6 +3,7 @@ package dotenv
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 
@@ -161,4 +162,20 @@ func TestDontUpperEnvKey(t *testing.T) {
 
 	UpperEnvKey = true // revert
 	ClearLoaded()
+}
+
+// TestLoadFileWithBOM a UTF-8 BOM at the start of a .env file used to stay part of
+// the first key, so the key was not found by its name.
+func TestLoadFileWithBOM(t *testing.T) {
+	dir := t.TempDir()
+	assert.NoErr(t, os.WriteFile(filepath.Join(dir, ".env"), []byte("\xef\xbb\xbfBOM_KEY=value\nNEXT_KEY=2\n"), 0o644))
+
+	defer Reset()
+	assert.NoErr(t, Load(dir, ".env"))
+	assert.Eq(t, "value", Get("BOM_KEY"))
+	assert.Empty(t, Get("\ufeffBOM_KEY"))
+	assert.Eq(t, "2", Get("NEXT_KEY"))
+
+	_ = os.Unsetenv("BOM_KEY")
+	_ = os.Unsetenv("NEXT_KEY")
 }

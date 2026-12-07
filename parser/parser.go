@@ -182,14 +182,20 @@ func (p *Parser) ParseBytes(bts []byte) (err error) {
 // file. Left in place, it becomes part of the first key.
 const utf8BOM = "\xef\xbb\xbf"
 
-// ParseReader parse from io reader
-func (p *Parser) ParseReader(r io.Reader) (err error) {
+// NewBOMStrippedReader wraps r so that a leading UTF-8 BOM is dropped. Callers
+// that drive a scanner of their own (eg. dotenv) use it to keep the first key
+// clean, as ParseReader does.
+func NewBOMStrippedReader(r io.Reader) *bufio.Reader {
 	br := bufio.NewReader(r)
 	if prefix, _ := br.Peek(len(utf8BOM)); string(prefix) == utf8BOM {
 		_, _ = br.Discard(len(utf8BOM))
 	}
+	return br
+}
 
-	_, err = p.ParseFrom(bufio.NewScanner(br))
+// ParseReader parse from io reader
+func (p *Parser) ParseReader(r io.Reader) (err error) {
+	_, err = p.ParseFrom(bufio.NewScanner(NewBOMStrippedReader(r)))
 	return
 }
 
