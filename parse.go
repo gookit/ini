@@ -85,6 +85,9 @@ func (c *Ini) parseVarRefDepth(key, valStr string, sec Section, depth int) strin
 	for _, fVar := range vars {
 		realVal := fVar
 		name = fVar[varOLen : len(fVar)-varCLen]
+		if c.opts.IgnoreCase {
+			name = strings.ToLower(name)
+		}
 
 		// first, find from current section
 		if val, ok := sec[name]; ok && key != name {

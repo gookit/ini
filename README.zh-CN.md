@@ -237,7 +237,7 @@ type Options struct {
 	// 变量右侧字符. default ")s"
 	VarClose string
 
-	// 忽略键名称大小写. default False
+	// 忽略节名和键名的大小写. default False
 	IgnoreCase bool
 	// 默认的section名称. default "__default"
 	DefSection string
@@ -245,6 +245,12 @@ type Options struct {
 	SectionSep string
 }
 ```
+
+启用 `IgnoreCase` 时，`LoadData` 会将节名和键名存储为小写，因此 `Data()`、
+`SectionKeys()` 和 `WriteTo()` 的输出也使用小写；首次加载时，配置的默认节名保留原有拼写。
+每次加载时，先按原始节名和键名的字典序处理，再转为小写；发生冲突时后处理的值覆盖前值，
+不冲突的字段会保留，调用方的 map 不会被修改。后续加载会合并并覆盖普通节中的已有值。
+自定义默认节名含大写字母时，后续加载仍可能写入小写节而没有更新配置的默认节；此现有限制不变。
 
 - 应用选项
 

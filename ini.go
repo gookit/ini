@@ -14,8 +14,11 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
+
+	"github.com/gookit/goutil/maputil"
 )
 
 // some default constants
@@ -216,10 +219,36 @@ func (c *Ini) LoadStrings(strings ...string) (err error) {
 // LoadData load data map
 func LoadData(data map[string]Section) error { return dc.LoadData(data) }
 
-// LoadData load data map
+// LoadData load data map. With IgnoreCase, ordinary section names and keys are
+// processed in lexical order before normalization; later colliding names or keys
+// win. The configured default-section spelling is preserved on the initial load;
+// its existing subsequent-load behavior is unchanged.
 func (c *Ini) LoadData(data map[string]Section) (err error) {
 	c.ensureInit()
 
+	if c.opts.IgnoreCase && len(data) > 0 {
+		normalized := make(map[string]Section, len(data))
+		names := maputil.Keys(data)
+		sort.Strings(names)
+		for _, name := range names {
+			values := data[name]
+			// Default-section lookups use the configured name verbatim.
+			if name != c.opts.DefSection {
+				name = c.formatKey(name)
+			}
+			section := normalized[name]
+			if section == nil && values != nil {
+				section = make(Section, len(values))
+			}
+			keys := maputil.Keys(values)
+			sort.Strings(keys)
+			for _, key := range keys {
+				section[strings.ToLower(key)] = values[key]
+			}
+			normalized[name] = section
+		}
+		data = normalized
+	}
 	if len(c.data) == 0 {
 		c.data = data
 		return

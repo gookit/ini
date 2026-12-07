@@ -236,7 +236,7 @@ type Options struct {
 	// var right close char. default ")s"
 	VarClose string
 
-	// ignore key name case. default False
+	// ignore section and key name case. default False
 	IgnoreCase bool
 	// default section name. default "__default"
 	DefSection string
@@ -244,6 +244,17 @@ type Options struct {
 	SectionSep string
 }
 ```
+
+With `IgnoreCase`, `LoadData` stores section names and keys in lowercase. This is
+visible in `Data()`, `SectionKeys()` and exported `WriteTo()` output; the configured
+default-section name keeps its spelling on the initial load. Sections and keys
+from each input map are processed in lexical order of their original names,
+with later colliding values winning after normalization. Distinct fields are
+retained and caller maps are not modified. Subsequent loads merge with and
+overwrite existing ordinary-section values.
+The existing limitation for uppercase custom default-section names on subsequent
+loads is unchanged: those loads can write a lowercase section instead of updating
+the configured default section.
 
 Setting options for default instance:
 
