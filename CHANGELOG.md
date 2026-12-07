@@ -1,3 +1,7 @@
+---
+title: Changelog
+---
+
 Unreleased changes:
 
 - Honor `IgnoreCase` on the first `LoadData` call as well as subsequent calls.
