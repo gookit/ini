@@ -316,7 +316,7 @@ func (c *Ini) Set(key string, val any, section ...string) (err error) {
 	strVal := strutil.QuietString(val)
 
 	sec, ok := c.data[group]
-	if ok {
+	if ok && sec != nil {
 		sec[key] = strVal
 	} else {
 		sec = Section{key: strVal}
