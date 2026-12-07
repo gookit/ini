@@ -322,3 +322,30 @@ func TestEncodeVerbatimBytesUnchanged(t *testing.T) {
 		is.Contains(string(out), "k = "+v+"\n")
 	}
 }
+
+// TestEncodeSectionNameInjection a section name that holds a line break used to be
+// written verbatim, so the header ended early and the rest of the name was read
+// back as a section line of its own.
+func TestEncodeSectionNameInjection(t *testing.T) {
+	bad := "bad\n[evil]"
+
+	for _, tc := range []struct {
+		name string
+		data any
+	}{
+		{"full section", map[string]any{bad: map[string]any{"k": "v"}}},
+		{"lite section", map[string]map[string]string{bad: {"k": "v"}}},
+		{"full array of the default section", map[string]any{bad: []string{"a"}}},
+		{"carriage return", map[string]any{"bad\r[evil]": map[string]any{"k": "v"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := EncodeWith(tc.data, nil)
+			assert.True(t, errors.Is(err, ErrUnsafeSection), "err: %v", err)
+		})
+	}
+
+	// a plain section name still encodes
+	out, err := EncodeFull(map[string]any{"sec": map[string]any{"k": "v"}})
+	assert.NoErr(t, err)
+	assert.Contains(t, string(out), "[sec]")
+}

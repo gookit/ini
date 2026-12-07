@@ -193,6 +193,10 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 	secBuf := &bytes.Buffer{}
 
 	for idx, section := range sortedGroups {
+		if err := checkSectionName(section); err != nil {
+			return nil, err
+		}
+
 		item := data[section]
 		switch tpData := item.(type) {
 		case []int:
@@ -245,6 +249,19 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 	out = buf.Bytes()
 	secBuf = nil
 	return
+}
+
+// ErrUnsafeSection reports a section name that cannot be written as an INI header:
+// a line break ends the header early, so the rest of the name is read as INI text
+// and can add sections or keys of its own.
+var ErrUnsafeSection = errors.New("ini: section name cannot be written safely")
+
+// checkSectionName rejects a name that would end the header early on reload.
+func checkSectionName(section string) error {
+	if strings.ContainsAny(section, "\r\n") {
+		return fmt.Errorf("%w: %q", ErrUnsafeSection, section)
+	}
+	return nil
 }
 
 func writeAnyMap(buf *bytes.Buffer, data map[string]any) error {
@@ -345,6 +362,10 @@ func encodeLite(data map[string]map[string]string, opts *EncodeOptions) (out []b
 	sort.Strings(sortedGroups)
 	maxLn := len(sortedGroups) - 1
 	for idx, section := range sortedGroups {
+		if err := checkSectionName(section); err != nil {
+			return nil, err
+		}
+
 		// comments for section
 		s, ok := opts.Comments["_sec_"+section]
 		if !ok {
