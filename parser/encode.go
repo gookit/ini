@@ -248,7 +248,16 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 }
 
 func writeAnyMap(buf *bytes.Buffer, data map[string]any) error {
-	for key, item := range data {
+	// sort the keys, otherwise the encoded output follows the map range order and
+	// changes between runs. The lite encoder sorts its keys the same way.
+	sortedKeys := make([]string, 0, len(data))
+	for key := range data {
+		sortedKeys = append(sortedKeys, key)
+	}
+	sort.Strings(sortedKeys)
+
+	for _, key := range sortedKeys {
+		item := data[key]
 		switch tpData := item.(type) {
 		case []int:
 			for _, v := range tpData {
