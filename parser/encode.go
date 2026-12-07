@@ -73,6 +73,12 @@ func quoteMultiLine(v string) (string, error) {
 	if strings.HasSuffix(lines[0], `\`) {
 		return "", fmt.Errorf("%w: the first line ends with a backslash", ErrUnsafeValue)
 	}
+	// The reader trims the line that carries the closing mark before it looks for
+	// the mark, so the last line comes back without its leading spaces, and a last
+	// line that holds only spaces comes back empty.
+	if last := lines[len(lines)-1]; last != "" && strings.TrimLeft(last, " \t") != last {
+		return "", fmt.Errorf("%w: the last line starts with a space", ErrUnsafeValue)
+	}
 
 	for _, mark := range []string{`"""`, "'''"} {
 		if !anyLineEndsWith(lines[1:], mark) {
@@ -242,7 +248,16 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 }
 
 func writeAnyMap(buf *bytes.Buffer, data map[string]any) error {
-	for key, item := range data {
+	// sort the keys, otherwise the encoded output follows the map range order and
+	// changes between runs. The lite encoder sorts its keys the same way.
+	sortedKeys := make([]string, 0, len(data))
+	for key := range data {
+		sortedKeys = append(sortedKeys, key)
+	}
+	sort.Strings(sortedKeys)
+
+	for _, key := range sortedKeys {
+		item := data[key]
 		switch tpData := item.(type) {
 		case []int:
 			for _, v := range tpData {

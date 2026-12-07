@@ -3,6 +3,7 @@ package ini_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,6 +44,49 @@ func TestWriteToLoadStringsRoundTrip(t *testing.T) {
 	for k, orig := range vals {
 		is.Eq(orig, c2.Get("sec."+k), "value %q corrupted on round-trip", k)
 	}
+}
+
+func TestWriteToFilePreservesTargetOnEncodeError(t *testing.T) {
+	for name, value := range map[string]string{
+		"no_block_delimiter":   "a\nb'''\nc\"\"\"",
+		"first_line_backslash": "a\\\nb",
+	} {
+		for _, existing := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/existing=%v", name, existing), func(t *testing.T) {
+				file := filepath.Join(t.TempDir(), "config.ini")
+				const original = "[service]\nname = working\n"
+				if existing {
+					assert.NoErr(t, os.WriteFile(file, []byte(original), 0600))
+				}
+				c := ini.New()
+				assert.NoErr(t, c.Set("service.name", value))
+				n, err := c.WriteToFile(file)
+				assert.Eq(t, int64(0), n)
+				assert.True(t, errors.Is(err, ini.ErrUnsafeValue), "err: %v", err)
+				after, readErr := os.ReadFile(file)
+				if existing {
+					assert.NoErr(t, readErr)
+					assert.Eq(t, original, string(after))
+				} else {
+					assert.True(t, os.IsNotExist(readErr), "readErr: %v", readErr)
+				}
+			})
+		}
+	}
+	t.Run("valid_overwrite", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "config.ini")
+		assert.NoErr(t, os.WriteFile(file, []byte("[service]\nname = old\n"), 0600))
+		c := ini.New()
+		assert.NoErr(t, c.Set("service.name", "new"))
+		n, err := c.WriteToFile(file)
+		assert.NoErr(t, err)
+		after, readErr := os.ReadFile(file)
+		assert.NoErr(t, readErr)
+		assert.Eq(t, int64(len(after)), n)
+		reloaded := ini.New()
+		assert.NoErr(t, reloaded.LoadStrings(string(after)))
+		assert.Eq(t, "new", reloaded.Get("service.name"))
+	})
 }
 
 // issue #122: a value with line breaks was written verbatim, so user input could add
@@ -440,4 +484,42 @@ func exportINI(t *testing.T, c *ini.Ini) string {
 		t.Fatal(err)
 	}
 	return output.String()
+}
+
+// The reader trims the line that carries the closing mark before it looks for the
+// mark, so a value whose last line starts with a space came back without it, and a
+// last line that holds only spaces came back empty. No block delimiter can hold
+// those values, so the write is reported instead of silently changing them.
+func TestWriteToRefusesIndentedClosingLine(t *testing.T) {
+	is := assert.New(t)
+
+	for _, payload := range []string{
+		"a\n ",
+		"a\n\t",
+		"line1\n  line2",
+		"  lead\n  trail  ",
+	} {
+		c := ini.New()
+		is.NoErr(c.Set("sec.text", payload))
+
+		var buf bytes.Buffer
+		_, err := c.WriteTo(&buf)
+		is.Err(err)
+		is.True(errors.Is(err, ini.ErrUnsafeValue), "payload %q err: %v", payload, err)
+		is.Eq("", buf.String(), "payload %q", payload)
+	}
+
+	// the same shapes with a plain closing line still write and reload unchanged
+	c := ini.New()
+	is.NoErr(c.Set("sec.text", "line1\n  line2\n"))
+	is.NoErr(c.Set("sec.after", "ok"))
+
+	var buf bytes.Buffer
+	_, err := c.WriteTo(&buf)
+	is.NoErr(err)
+
+	c2 := ini.New()
+	is.NoErr(c2.LoadStrings(buf.String()))
+	is.Eq("line1\n  line2\n", c2.Get("sec.text"))
+	is.Eq("ok", c2.Get("sec.after"))
 }

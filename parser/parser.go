@@ -178,9 +178,18 @@ func (p *Parser) ParseBytes(bts []byte) (err error) {
 	return p.ParseReader(bytes.NewBuffer(bts))
 }
 
+// utf8BOM is the byte order mark some editors write at the start of a UTF-8
+// file. Left in place, it becomes part of the first key.
+const utf8BOM = "\xef\xbb\xbf"
+
 // ParseReader parse from io reader
 func (p *Parser) ParseReader(r io.Reader) (err error) {
-	_, err = p.ParseFrom(bufio.NewScanner(r))
+	br := bufio.NewReader(r)
+	if prefix, _ := br.Peek(len(utf8BOM)); string(prefix) == utf8BOM {
+		_, _ = br.Discard(len(utf8BOM))
+	}
+
+	_, err = p.ParseFrom(bufio.NewScanner(br))
 	return
 }
 

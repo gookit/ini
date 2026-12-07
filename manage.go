@@ -99,7 +99,7 @@ func Int(key string, defVal ...int) int { return dc.Int(key, defVal...) }
 
 // Int get a int value, if not found return default value
 func (c *Ini) Int(key string, defVal ...int) (value int) {
-	i64, exist := c.tryInt64(key)
+	i64, exist := c.tryInt64(key, strconv.IntSize)
 
 	if exist {
 		value = int(i64)
@@ -134,7 +134,7 @@ func Int64(key string, defVal ...int64) int64 { return dc.Int64(key, defVal...) 
 
 // Int64 get a int value, if not found return default value
 func (c *Ini) Int64(key string, defVal ...int64) (value int64) {
-	value, exist := c.tryInt64(key)
+	value, exist := c.tryInt64(key, 64)
 
 	if !exist && len(defVal) > 0 {
 		value = defVal[0]
@@ -143,13 +143,13 @@ func (c *Ini) Int64(key string, defVal ...int64) (value int64) {
 }
 
 // try get a int64 value by given key
-func (c *Ini) tryInt64(key string) (value int64, ok bool) {
+func (c *Ini) tryInt64(key string, bitSize int) (value int64, ok bool) {
 	strVal, ok := c.GetValue(key)
 	if !ok {
 		return
 	}
 
-	value, err := strconv.ParseInt(strVal, 10, 0)
+	value, err := strconv.ParseInt(strVal, 10, bitSize)
 	if err != nil {
 		c.err = err
 	}
@@ -316,7 +316,7 @@ func (c *Ini) Set(key string, val any, section ...string) (err error) {
 	strVal := strutil.QuietString(val)
 
 	sec, ok := c.data[group]
-	if ok {
+	if ok && sec != nil {
 		sec[key] = strVal
 	} else {
 		sec = Section{key: strVal}
@@ -333,6 +333,7 @@ func (c *Ini) SetSection(name string, values map[string]string) (err error) {
 		return errReadonly
 	}
 
+	c.ensureInit()
 	name = c.formatKey(name)
 	for key := range values {
 		if c.opts.IgnoreCase {
@@ -358,8 +359,9 @@ func (c *Ini) NewSection(name string, values map[string]string) (err error) {
 		return errReadonly
 	}
 
+	c.ensureInit()
+	name = c.formatKey(name)
 	if c.opts.IgnoreCase {
-		name = strings.ToLower(name)
 		values = mapKeyToLower(values)
 	}
 	for key := range c.data[name] {
@@ -388,13 +390,19 @@ func (c *Ini) PrettyJSON() string {
 
 // WriteToFile write config data to a file
 func (c *Ini) WriteToFile(file string) (int64, error) {
+	bs, err := c.encode()
+	if err != nil {
+		return 0, err
+	}
+
 	fd, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0664)
 	if err != nil {
 		return 0, err
 	}
 
 	defer fd.Close()
-	return c.WriteTo(fd)
+	n, err := fd.Write(bs)
+	return int64(n), err
 }
 
 // ErrUnsafeValue is reported by WriteTo (and the parser Encode* funcs) for a value
@@ -406,6 +414,17 @@ var ErrUnsafeValue = parser.ErrUnsafeValue
 
 // WriteTo out an INI File representing the current state to a writer.
 func (c *Ini) WriteTo(out io.Writer) (n int64, err error) {
+	bs, err := c.encode()
+	if err != nil {
+		return 0, err
+	}
+
+	var ni int
+	ni, err = out.Write(bs)
+	return int64(ni), err
+}
+
+func (c *Ini) encode() ([]byte, error) {
 	mp := make(map[string]map[string]string, len(c.data))
 	for group, secMp := range c.data {
 		values := make(map[string]string, len(secMp))
@@ -418,18 +437,11 @@ func (c *Ini) WriteTo(out io.Writer) (n int64, err error) {
 		mp[group] = values
 	}
 
-	bs, err := parser.EncodeWith(mp, &parser.EncodeOptions{
+	return parser.EncodeWith(mp, &parser.EncodeOptions{
 		Comments:      c.comments,
 		DefSection:    c.opts.DefSection,
 		AddExportDate: true,
 	})
-	if err != nil {
-		return 0, err
-	}
-
-	var ni int
-	ni, err = out.Write(bs)
-	return int64(ni), err
 }
 
 /*************************************************************

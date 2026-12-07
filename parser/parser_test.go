@@ -319,3 +319,25 @@ url_value1=https://github.com/inhere
 	assert.Eq(t, "http://127.0.0.1:9090", sMap.Str("url_ip_port"))
 	assert.Eq(t, "https://github.com/inhere", sMap.Str("url_value1"))
 }
+func TestParser_ParseUTF8BOM(t *testing.T) {
+	// A UTF-8 BOM written by an editor must not become part of the first key.
+	data := func(p *Parser) map[string]string {
+		m, _ := p.ParsedData().(map[string]map[string]string)
+		return m["__default"]
+	}
+
+	p := NewLite()
+	assert.NoErr(t, p.ParseString("\xef\xbb\xbfname = value\nage = 28\n"))
+	d := data(p)
+	assert.NotContains(t, d, "\ufeffname")
+	assert.Eq(t, "value", d["name"])
+	assert.Eq(t, "28", d["age"])
+
+	p.Reset()
+	assert.NoErr(t, p.ParseBytes([]byte("\xef\xbb\xbfname = value\n")))
+	assert.Eq(t, "value", data(p)["name"])
+
+	p.Reset()
+	assert.NoErr(t, p.ParseReader(strings.NewReader("\xef\xbb\xbfname = value\n")))
+	assert.Eq(t, "value", data(p)["name"])
+}

@@ -1,12 +1,74 @@
 package ini_test
 
 import (
+	"errors"
 	"fmt"
+	"strconv"
 	"testing"
 
 	"github.com/gookit/goutil/x/assert"
 	"github.com/gookit/ini/v2"
 )
+
+func TestInt64UsesFullWidth(t *testing.T) {
+	for _, value := range []int64{0, 123, 1 << 31, -(1 << 31) - 1, 1<<63 - 1, -1 << 63} {
+		t.Run(fmt.Sprint(value), func(t *testing.T) {
+			c := ini.New()
+			assert.NoErr(t, c.Set("value", value))
+			assert.Eq(t, value, c.Int64("value"))
+			assert.NoErr(t, c.Error())
+		})
+	}
+
+	c := ini.New()
+	assert.Eq(t, int64(1<<40), c.Int64("missing", 1<<40))
+	assert.NoErr(t, c.Set("value", strconv.FormatUint(uint64(1)<<(strconv.IntSize-1), 10)))
+	assert.Eq(t, int(^uint(0)>>1), c.Int("value"))
+	assert.True(t, errors.Is(c.Error(), strconv.ErrRange), "err: %v", c.Error())
+}
+
+func TestNewSectionNormalizesName(t *testing.T) {
+	for _, ignoreCase := range []bool{false, true} {
+		for _, name := range []string{"Service", " Service ", ".Service."} {
+			t.Run(fmt.Sprintf("ignoreCase=%v/name=%q", ignoreCase, name), func(t *testing.T) {
+				c := ini.NewWithOptions(func(o *ini.Options) { o.IgnoreCase = ignoreCase })
+				assert.NoErr(t, c.NewSection("Service", map[string]string{"old": "remove"}))
+				sectionCount := len(c.Data())
+				values := ini.Section{"name": "api"}
+				assert.NoErr(t, c.NewSection(name, values))
+				assert.True(t, c.HasSection(name))
+				assert.Eq(t, "api", c.Get("Service.name"))
+				assert.False(t, c.HasKey("Service.old"))
+				assert.Eq(t, values, c.Section(name))
+				assert.Eq(t, sectionCount, len(c.Data()))
+			})
+		}
+	}
+}
+
+func TestSectionWritesInitializeVariables(t *testing.T) {
+	for _, write := range []string{"SetSection", "NewSection"} {
+		for _, read := range []string{"Get", "StringMap"} {
+			t.Run(write+"/"+read, func(t *testing.T) {
+				c := ini.NewWithOptions(ini.ParseVar)
+				set := c.SetSection
+				if write == "NewSection" {
+					set = c.NewSection
+				}
+				assert.NoErr(t, set("service", map[string]string{
+					"host": "example.test", "url": "https://%(host)s",
+				}))
+				assert.NotPanics(t, func() {
+					if read == "Get" {
+						assert.Eq(t, "https://example.test", c.Get("service.url"))
+					} else {
+						assert.Eq(t, "https://example.test", c.StringMap("service")["url"])
+					}
+				})
+			})
+		}
+	}
+}
 
 func TestIni_Get(t *testing.T) {
 	is := assert.New(t)
