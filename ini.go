@@ -335,6 +335,7 @@ func (c *Ini) Delete(key string) (ok bool) {
 func (c *Ini) Reset() {
 	c.data = make(map[string]Section)
 	c.rawBak = make(map[rawValueKey]string, 6)
+	c.comments = nil
 }
 
 // IsEmpty config data is empty
