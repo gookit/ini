@@ -326,6 +326,7 @@ func (c *Ini) Delete(key string) (ok bool) {
 	if _, ok = mp[key]; ok {
 		delete(mp, key)
 		delete(c.rawBak, rawValueKey{sec, key})
+		delete(c.comments, sec+"_"+key)
 		c.data[sec] = mp
 	}
 	return

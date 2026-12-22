@@ -465,7 +465,9 @@ func (c *Ini) DelSection(name string) (ok bool) {
 	if _, ok = c.data[name]; ok {
 		for key := range c.data[name] {
 			delete(c.rawBak, rawValueKey{name, key})
+			delete(c.comments, name+"_"+key)
 		}
+		delete(c.comments, "_sec_"+name)
 		delete(c.data, name)
 	}
 	return

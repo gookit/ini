@@ -621,3 +621,16 @@ func TestIni_WriteTo_keepsCommentsOfEarlierLoads(t *testing.T) {
 	assert.NoErr(t, err)
 	assert.NotContains(t, buf.String(), "# about name")
 }
+
+func TestIni_Delete_dropsTheComment(t *testing.T) {
+	c := ini.New()
+	assert.NoErr(t, c.LoadStrings("# old name\nname = tom\n# old db\n[db]\n# old host\nhost = a\n"))
+	assert.True(t, c.Delete("name"))
+	assert.True(t, c.DelSection("db"))
+	assert.NoErr(t, c.LoadStrings("name = sam\n[db]\nhost = b\n"))
+
+	buf := &bytes.Buffer{}
+	_, err := c.WriteTo(buf)
+	assert.NoErr(t, err)
+	assert.NotContains(t, buf.String(), "# old")
+}
