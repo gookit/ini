@@ -256,7 +256,7 @@ func (p *Parser) ParseFrom(in *bufio.Scanner) (count int64, err error) {
 
 			// collect comments
 			if textscan.IsKindToken(textscan.TokComments, ts.PrevToken()) {
-				p.comments["_sec_"+section] = ts.PrevToken().Value()
+				p.comments["_sec_"+p.formatName(section)] = ts.PrevToken().Value()
 			}
 			continue
 		}
@@ -281,7 +281,7 @@ func (p *Parser) ParseFrom(in *bufio.Scanner) (count int64, err error) {
 
 			p.collectValue(section, key, vt.Value(), isSli)
 			if vt.HasComment() {
-				p.comments[section+"_"+key] = vt.Comment()
+				p.comments[p.formatName(section)+"_"+p.formatName(key)] = vt.Comment()
 			}
 		}
 	}
@@ -289,6 +289,14 @@ func (p *Parser) ParseFrom(in *bufio.Scanner) (count int64, err error) {
 	count = 0
 	err = ts.Err()
 	return
+}
+
+// formatName returns a section name or key the way the collected data holds it.
+func (p *Parser) formatName(name string) string {
+	if p.IgnoreCase {
+		return strings.ToLower(name)
+	}
+	return name
 }
 
 func (p *Parser) collectValue(section, key, val string, isSlice bool) {
