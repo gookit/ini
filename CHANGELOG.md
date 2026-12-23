@@ -4,6 +4,13 @@ title: Changelog
 
 Unreleased changes:
 
+- Comments of every loaded source are kept now: `ini` replaced the comment map on each load, so an
+  override file dropped the comments of the base file in `WriteTo` output. Comments are merged across
+  loads (a later comment for the same key wins), and `Reset`, `Delete` and `DelSection` drop the
+  matching comments together with the data.
+- With `IgnoreCase`, comments are now stored under the lowercase section/key names like the data, so
+  `WriteTo` finds and writes the comments for sections and keys with uppercase letters;
+  `Parser.Comments()` returns lowercase keys in this mode too.
 - Honor `IgnoreCase` on the first `LoadData` call as well as subsequent calls.
   Loaded section names and keys are now lowercase in `Data()`, `SectionKeys()`
   and `WriteTo()` output; the initial load preserves the configured
