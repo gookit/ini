@@ -213,25 +213,17 @@ func (c *Ini) StringMap(name string) (mp map[string]string) {
 	}
 
 	mp, ok := c.data[name]
-	if !ok {
+	if !ok || mp == nil {
 		return
 	}
 
-	// if c.opts.ParseVar || c.opts.ParseEnv {
 	if c.opts.ParseVar {
+		// Keep the references in the original section for later reads.
+		resolved := make(map[string]string, len(mp))
 		for k, v := range mp {
-			// parser Var refer
-			if c.opts.ParseVar {
-				v = c.parseVarReference(k, v, mp)
-			}
-
-			// parse ENV. like: "${SHELL}"
-			// if c.opts.ParseEnv {
-			// 	v = envutil.ParseEnvValue(v)
-			// }
-
-			mp[k] = v
+			resolved[k] = c.parseVarReference(k, v, mp)
 		}
+		return resolved
 	}
 
 	return
