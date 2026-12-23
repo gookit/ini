@@ -326,6 +326,7 @@ func (c *Ini) Delete(key string) (ok bool) {
 	if _, ok = mp[key]; ok {
 		delete(mp, key)
 		delete(c.rawBak, rawValueKey{sec, key})
+		delete(c.comments, sec+"_"+key)
 		c.data[sec] = mp
 	}
 	return
@@ -335,6 +336,7 @@ func (c *Ini) Delete(key string) (ok bool) {
 func (c *Ini) Reset() {
 	c.data = make(map[string]Section)
 	c.rawBak = make(map[rawValueKey]string, 6)
+	c.comments = nil
 }
 
 // IsEmpty config data is empty

@@ -598,3 +598,39 @@ log = %(dir)s/app.log
 	// circular references must not hang
 	is.Contains(conf.Get("loopA"), "%(")
 }
+
+func TestIni_WriteTo_keepsCommentsOfEarlierLoads(t *testing.T) {
+	c := ini.New()
+	assert.NoErr(t, c.LoadStrings("# about name\nname = tom\n# db section\n[db]\n# about host\nhost = a\n"))
+	assert.NoErr(t, c.LoadStrings("# about age\nage = 3\n"))
+
+	buf := &bytes.Buffer{}
+	_, err := c.WriteTo(buf)
+	assert.NoErr(t, err)
+
+	out := buf.String()
+	for _, want := range []string{"# about name\nname = tom", "# about age\nage = 3", "# db section\n[db]", "# about host\nhost = a"} {
+		assert.StrContains(t, out, want)
+	}
+
+	// Reset drops the comments with the data
+	c.Reset()
+	assert.NoErr(t, c.LoadStrings("name = tom\n"))
+	buf.Reset()
+	_, err = c.WriteTo(buf)
+	assert.NoErr(t, err)
+	assert.NotContains(t, buf.String(), "# about name")
+}
+
+func TestIni_Delete_dropsTheComment(t *testing.T) {
+	c := ini.New()
+	assert.NoErr(t, c.LoadStrings("# old name\nname = tom\n# old db\n[db]\n# old host\nhost = a\n"))
+	assert.True(t, c.Delete("name"))
+	assert.True(t, c.DelSection("db"))
+	assert.NoErr(t, c.LoadStrings("name = sam\n[db]\nhost = b\n"))
+
+	buf := &bytes.Buffer{}
+	_, err := c.WriteTo(buf)
+	assert.NoErr(t, err)
+	assert.NotContains(t, buf.String(), "# old")
+}

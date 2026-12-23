@@ -19,7 +19,13 @@ func (c *Ini) parse(str string) (err error) {
 	p.DefSection = c.opts.DefSection
 
 	err = p.ParseString(str)
-	c.comments = p.Comments()
+	// keep the comments of the sources loaded before, WriteTo writes them all back.
+	if c.comments == nil {
+		c.comments = make(map[string]string)
+	}
+	for key, comment := range p.Comments() {
+		c.comments[key] = comment
+	}
 	p.Reset()
 	return err
 }
