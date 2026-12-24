@@ -335,20 +335,17 @@ func (c *Ini) SetSection(name string, values map[string]string) (err error) {
 
 	c.ensureInit()
 	name = c.formatKey(name)
-	for key := range values {
-		if c.opts.IgnoreCase {
-			key = strings.ToLower(key)
-		}
-		delete(c.rawBak, rawValueKey{name, key})
-	}
-	if old, ok := c.data[name]; ok {
-		c.data[name] = maputil.MergeStringMap(values, old, c.opts.IgnoreCase)
-		return
-	}
-
 	if c.opts.IgnoreCase {
 		values = mapKeyToLower(values)
 	}
+	for key := range values {
+		delete(c.rawBak, rawValueKey{name, key})
+	}
+	if old, ok := c.data[name]; ok {
+		c.data[name] = maputil.MergeStringMap(values, old, false)
+		return
+	}
+
 	c.data[name] = values
 	return
 }

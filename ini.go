@@ -240,11 +240,7 @@ func (c *Ini) LoadData(data map[string]Section) (err error) {
 			if section == nil && values != nil {
 				section = make(Section, len(values))
 			}
-			keys := maputil.Keys(values)
-			sort.Strings(keys)
-			for _, key := range keys {
-				section[strings.ToLower(key)] = values[key]
-			}
+			copyLowerKeys(section, values)
 			normalized[name] = section
 		}
 		data = normalized
@@ -394,11 +390,16 @@ func (c *Ini) formatKey(key string) string {
 }
 
 func mapKeyToLower(src map[string]string) map[string]string {
-	newMp := make(map[string]string)
-
-	for k, v := range src {
-		k = strings.ToLower(k)
-		newMp[k] = v
-	}
+	newMp := make(map[string]string, len(src))
+	copyLowerKeys(newMp, src)
 	return newMp
+}
+
+// Match LoadData's collision rule for every section write.
+func copyLowerKeys(dst, src map[string]string) {
+	keys := maputil.Keys(src)
+	sort.Strings(keys)
+	for _, key := range keys {
+		dst[strings.ToLower(key)] = src[key]
+	}
 }
