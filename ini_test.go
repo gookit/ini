@@ -401,6 +401,17 @@ hasDefault = ${HasDef|defValue}
 	st.Eq("defValue", str)
 }
 
+func TestStringMapKeepsVariableReferences(t *testing.T) {
+	is := assert.New(t)
+	conf := ini.NewWithOptions(ini.ParseVar)
+	is.Nil(conf.LoadStrings("[web]\nhost = first\nurl = https://%(host)s/api"))
+	is.Eq("https://first/api", conf.StringMap("web")["url"])
+
+	is.Nil(conf.Set("web.host", "second"))
+	is.Eq("https://second/api", conf.Get("web.url"))
+	is.Eq("https://second/api", conf.Section("web")["url"])
+}
+
 func TestParseVar(t *testing.T) {
 	is := assert.New(t)
 	conf := ini.NewWithOptions(ini.ParseVar)
