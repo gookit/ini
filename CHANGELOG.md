@@ -30,3 +30,7 @@ Unreleased changes:
   stored section itself, so changing the referenced key afterwards (`Set("web.host", ...)`)
   left later reads with the old value. References are resolved into a copy now and the
   stored section keeps them.
+- With `IgnoreCase`, a section written through `SetSection`/`NewSection` with keys that collide
+  after lowercasing (`PORT` and `port`) kept whichever key map iteration visited last, so the value
+  could change on each run. Direct section writes use the same lexical ordering as `LoadData` now
+  (later spelling wins, `port` beats `PORT`), and the caller's map is not modified.
