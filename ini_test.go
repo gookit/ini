@@ -232,6 +232,25 @@ func TestLoadDataInitialIgnoreCase(t *testing.T) {
 	assert.Eq(t, "", c.Get("service.port"))
 }
 
+func TestSectionIgnoreCaseCollisions(t *testing.T) {
+	values := map[string]string{"PORT": "1111", "port": "2222"}
+	for i := 0; i < 100; i++ {
+		c := ini.NewWithOptions(ini.IgnoreCase)
+		assert.NoErr(t, c.SetSection("service", values))
+		assert.Eq(t, "2222", c.Get("service.port"))
+
+		assert.NoErr(t, c.Set("service.keep", "yes"))
+		assert.NoErr(t, c.SetSection("service", values))
+		assert.Eq(t, "2222", c.Get("service.port"))
+		assert.Eq(t, "yes", c.Get("service.keep"))
+
+		assert.NoErr(t, c.NewSection("service", values))
+		assert.Eq(t, "2222", c.Get("service.port"))
+		assert.Empty(t, c.Get("service.keep"))
+	}
+	assert.Eq(t, "1111", values["PORT"])
+}
+
 func TestLoadDataIgnoreCaseCollisions(t *testing.T) {
 	data := map[string]ini.Section{
 		"Service": {"PORT": "1111", "ONLY": "preserved"},
