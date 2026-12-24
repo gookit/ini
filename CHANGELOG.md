@@ -26,3 +26,7 @@ Unreleased changes:
 - A leading UTF-8 BOM is dropped before parsing. `dotenv` drives its own scanner,
   so a `.env` file written with a BOM kept the mark in its first key and the key
   was not found by its name.
+- Reading a section with `StringMap`/`Section` resolved `%(name)s` references in the
+  stored section itself, so changing the referenced key afterwards (`Set("web.host", ...)`)
+  left later reads with the old value. References are resolved into a copy now and the
+  stored section keeps them.
