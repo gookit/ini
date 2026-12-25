@@ -311,7 +311,9 @@ func (c *Ini) Set(key string, val any, section ...string) (err error) {
 	}
 
 	// allow section name is empty string ""
-	group = c.formatKey(group)
+	if group != c.opts.DefSection {
+		group = c.formatKey(group)
+	}
 	strVal := strutil.QuietString(val)
 
 	sec, ok := c.data[group]
