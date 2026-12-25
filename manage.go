@@ -261,6 +261,13 @@ func (c *Ini) MapStruct(key string, ptr any) error {
 	// ----- binding all data -----
 	data := make(map[string]map[string]string, len(c.data))
 	for name, value := range c.data {
+		if c.opts.ParseVar {
+			resolved := make(map[string]string, len(value))
+			for key, val := range value {
+				resolved[key] = c.parseVarReference(key, val, value)
+			}
+			value = resolved
+		}
 		data[name] = value
 	}
 	return internal.LiteToStruct(c.opts.TagName, c.opts.DefSection, data, ptr)
