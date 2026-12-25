@@ -34,3 +34,9 @@ Unreleased changes:
   after lowercasing (`PORT` and `port`) kept whichever key map iteration visited last, so the value
   could change on each run. Direct section writes use the same lexical ordering as `LoadData` now
   (later spelling wins, `port` beats `PORT`), and the caller's map is not modified.
+- `Reset()` clears the last conversion error now: after an invalid `Int()` conversion, `Error()`
+  kept reporting the old error even after `Reset()` and a successful read of new data.
+- `Decode`/`MapStruct` with `ParseVar` resolve `%(name)s` references during whole-file binding now,
+  like `Get` and `StringMap`; the raw placeholder was bound before.
+- With `IgnoreCase` and a custom default section named `Main`, `Set` wrote to `main` while `Get`
+  and `Delete` used `Main`. Default-section writes keep the configured name now, as `LoadData` does.
