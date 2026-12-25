@@ -330,6 +330,7 @@ func (c *Ini) Delete(key string) (ok bool) {
 
 // Reset all loaded data
 func (c *Ini) Reset() {
+	c.err = nil
 	c.data = make(map[string]Section)
 	c.rawBak = make(map[rawValueKey]string, 6)
 	c.comments = nil
