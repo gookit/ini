@@ -381,7 +381,13 @@ func (c *Ini) splitSectionAndKey(key string) (string, string) {
 // format key by some options
 func (c *Ini) formatKey(key string) string {
 	sep := c.opts.SectionSep
-	key = strings.Trim(strings.TrimSpace(key), sep)
+	key = strings.TrimSpace(key)
+	for sep != "" && strings.HasPrefix(key, sep) {
+		key = strings.TrimPrefix(key, sep)
+	}
+	for sep != "" && strings.HasSuffix(key, sep) {
+		key = strings.TrimSuffix(key, sep)
+	}
 
 	if c.opts.IgnoreCase {
 		key = strings.ToLower(key)
