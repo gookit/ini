@@ -34,7 +34,13 @@ func (c *Ini) parse(str string) (err error) {
 func (c *Ini) valueCollector(section, key, val string, _ bool) {
 	if c.opts.IgnoreCase {
 		key = strings.ToLower(key)
-		section = strings.ToLower(section)
+		// The parser has already folded the section, but default lookups
+		// use the configured name verbatim.
+		if strings.EqualFold(section, c.opts.DefSection) {
+			section = c.opts.DefSection
+		} else {
+			section = strings.ToLower(section)
+		}
 	}
 
 	// backup value on contains var, use for export
