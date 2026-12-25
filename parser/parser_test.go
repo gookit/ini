@@ -341,3 +341,32 @@ func TestParser_ParseUTF8BOM(t *testing.T) {
 	assert.NoErr(t, p.ParseReader(strings.NewReader("\xef\xbb\xbfname = value\n")))
 	assert.Eq(t, "value", data(p)["name"])
 }
+
+func TestParser_repeatedKeyInDefSection(t *testing.T) {
+	tests := []struct {
+		text string
+		want any
+	}{
+		{"tags = a\ntags[] = b", []string{"a", "b"}},
+		{"tags[] = a\ntags = b", []string{"a", "b"}},
+		{"tags[] = a\ntags[] = b", []string{"a", "b"}},
+		{"tags = a\ntags = b", "b"},
+	}
+
+	for _, tt := range tests {
+		// the default section gives the same result as any other section
+		p, err := Parse(tt.text, ModeFull, NoDefSection)
+		assert.NoErr(t, err)
+		assert.Eq(t, tt.want, p.FullData()["tags"])
+
+		p, err = Parse("[sec]\n"+tt.text, ModeFull, NoDefSection)
+		assert.NoErr(t, err)
+		assert.Eq(t, tt.want, p.FullData()["sec"].(map[string]any)["tags"])
+	}
+
+	st := struct {
+		Tags []string `ini:"tags"`
+	}{}
+	assert.NoErr(t, Decode([]byte("tags = a\ntags[] = b"), &st))
+	assert.Eq(t, []string{"a", "b"}, st.Tags)
+}
