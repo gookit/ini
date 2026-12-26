@@ -46,3 +46,7 @@ Unreleased changes:
 - With a multi-character `SectionSep` (eg. `::`), `formatKey` trimmed individual separator
   characters, so a key ending in a single `:` lost it and could overwrite a different key. It trims
   only complete separators now.
+- With `NoDefSection` (which `parser.Decode` always uses), a repeated key in the default section
+  lost values when one of its lines had no `[]`: `tags = a` followed by `tags[] = b` gave only
+  `a`. A repeated key in the default section now merges the same way as in any other section
+  (`tags = a` then `tags = b` still gives `b`).
