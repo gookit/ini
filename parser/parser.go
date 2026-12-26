@@ -316,18 +316,26 @@ func (p *Parser) collectFullValue(section, key, val string, isSlice bool) {
 	defSec := p.DefSection
 	// p.NoDefSection and current section is default section
 	if p.NoDefSection && section == defSec {
-		if isSlice {
-			curVal, ok := p.fullData[key]
-			if ok {
-				switch cd := curVal.(type) {
-				case []string:
-					p.fullData[key] = append(cd, val)
-				}
-			} else {
+		// merge a repeated key the same way as in other sections
+		switch cv := p.fullData[key].(type) {
+		case nil:
+			if isSlice {
 				p.fullData[key] = []string{val}
+			} else {
+				p.fullData[key] = val
 			}
-		} else {
-			p.fullData[key] = val
+		case string:
+			if isSlice {
+				p.fullData[key] = []string{cv, val}
+			} else {
+				p.fullData[key] = val
+			}
+		case []string:
+			p.fullData[key] = append(cv, val)
+		default: // the name is used by a section
+			if !isSlice {
+				p.fullData[key] = val
+			}
 		}
 		return
 	}
