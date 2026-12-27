@@ -244,12 +244,8 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 		}
 
 		item := data[section]
-		if values, ok := item.(map[string]string); ok {
-			fields := make(map[string]any, len(values))
-			for key, value := range values {
-				fields[key] = value
-			}
-			item = fields
+		if mp, ok := toAnyMap(item); ok {
+			item = mp
 		}
 		switch tpData := item.(type) {
 		case []int:
@@ -314,6 +310,21 @@ func checkSectionName(section string) error {
 		return fmt.Errorf("%w: %q", ErrUnsafeSection, section)
 	}
 	return nil
+}
+
+// toAnyMap converts a map with string keys of any other value type, like
+// map[string]string or map[string]int, so that it is written as a section.
+func toAnyMap(v any) (map[string]any, bool) {
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Map || rv.Type().Key().Kind() != reflect.String {
+		return nil, false
+	}
+
+	mp := make(map[string]any, rv.Len())
+	for _, key := range rv.MapKeys() {
+		mp[key.String()] = rv.MapIndex(key).Interface()
+	}
+	return mp, true
 }
 
 func writeAnyMap(buf *bytes.Buffer, data map[string]any) error {
