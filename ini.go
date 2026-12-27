@@ -221,8 +221,7 @@ func LoadData(data map[string]Section) error { return dc.LoadData(data) }
 
 // LoadData load data map. With IgnoreCase, ordinary section names and keys are
 // processed in lexical order before normalization; later colliding names or keys
-// win. The configured default-section spelling is preserved on the initial load;
-// its existing subsequent-load behavior is unchanged.
+// win. An exact match for DefSection keeps its spelling on every load.
 func (c *Ini) LoadData(data map[string]Section) (err error) {
 	c.ensureInit()
 
@@ -250,10 +249,13 @@ func (c *Ini) LoadData(data map[string]Section) (err error) {
 		return
 	}
 
-	// append or override setting data
 	for name, sec := range data {
-		err = c.SetSection(name, sec)
-		if err != nil {
+		// IgnoreCase already normalized the names above. Folding them again
+		// would turn a configured default such as "Main" into a separate "main".
+		if !c.opts.IgnoreCase {
+			name = c.formatKey(name)
+		}
+		if err = c.setSection(name, sec); err != nil {
 			return
 		}
 	}
