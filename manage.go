@@ -329,13 +329,17 @@ func (c *Ini) Set(key string, val any, section ...string) (err error) {
 }
 
 // SetSection if not exist, add new section. If existed, will merge to old section.
-func (c *Ini) SetSection(name string, values map[string]string) (err error) {
+func (c *Ini) SetSection(name string, values map[string]string) error {
+	return c.setSection(c.formatKey(name), values)
+}
+
+// setSection merges values under an already formatted section name.
+func (c *Ini) setSection(name string, values map[string]string) (err error) {
 	if c.opts.Readonly {
 		return errReadonly
 	}
 
 	c.ensureInit()
-	name = c.formatKey(name)
 	if c.opts.IgnoreCase {
 		values = mapKeyToLower(values)
 	}

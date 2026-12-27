@@ -21,7 +21,7 @@ type Options struct {
 	VarClose string
 
 	// IgnoreCase ignore section and key name case. default False.
-	// LoadData stores lowercase names; the initial load preserves the configured default-section name.
+	// LoadData keeps the configured default-section name and lowercases other names.
 	IgnoreCase bool
 	// DefSection default section name. default "__default", it's allow empty string.
 	DefSection string

@@ -232,6 +232,22 @@ func TestLoadDataInitialIgnoreCase(t *testing.T) {
 	assert.Eq(t, "", c.Get("service.port"))
 }
 
+func TestLoadDataCustomDefaultOverride(t *testing.T) {
+	c := ini.NewWithOptions(ini.IgnoreCase, func(o *ini.Options) { o.DefSection = "Main" })
+	assert.NoErr(t, c.LoadData(map[string]ini.Section{"Main": {"Host": "localhost", "Port": "80"}}))
+	assert.NoErr(t, c.LoadData(map[string]ini.Section{"Main": {"PORT": "8080"}}))
+
+	assert.Eq(t, "8080", c.Get("port"))
+	assert.Eq(t, "localhost", c.Get("host"))
+	assert.Empty(t, c.SectionKeys(false))
+
+	var output bytes.Buffer
+	_, err := c.WriteTo(&output)
+	assert.NoErr(t, err)
+	assert.Contains(t, output.String(), "port = 8080")
+	assert.NotContains(t, output.String(), "[main]")
+}
+
 func TestSectionIgnoreCaseCollisions(t *testing.T) {
 	values := map[string]string{"PORT": "1111", "port": "2222"}
 	for i := 0; i < 100; i++ {

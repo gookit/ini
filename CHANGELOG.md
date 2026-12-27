@@ -13,12 +13,12 @@ Unreleased changes:
   `Parser.Comments()` returns lowercase keys in this mode too.
 - Honor `IgnoreCase` on the first `LoadData` call as well as subsequent calls.
   Loaded section names and keys are now lowercase in `Data()`, `SectionKeys()`
-  and `WriteTo()` output; the initial load preserves the configured
-  default-section name.
+  and `WriteTo()` output. An exact match for the configured default-section
+  name keeps its spelling on every load.
   Case-colliding section names and keys are processed in lexical order of their
   original spelling, with later values winning. Caller maps are not modified.
-  The existing subsequent-load limitation for uppercase custom default-section
-  names is unchanged.
+  Loading `Main` again with `DefSection` set to `Main` now updates default
+  values instead of adding a separate `[main]` section.
 - A section name that holds a line break is rejected when encoding: the header
   ended early, so the rest of the name was read back as a section line of its own
   (the injection of #122, on the section name). `EncodeWith` and `WriteTo` return
