@@ -50,3 +50,9 @@ Unreleased changes:
   lost values when one of its lines had no `[]`: `tags = a` followed by `tags[] = b` gave only
   `a`. A repeated key in the default section now merges the same way as in any other section
   (`tags = a` then `tags = b` still gives `b`).
+- `parser.Encode` writes a struct field under its `ini` tag now, like `Decode` reads it, and falls
+  back to the `json` tag when there is no `ini` tag. `json:"-"` fields are left out now (previously
+  written under the field name), `json:",omitempty"` no longer loses the field, `ini:"-"` and
+  `ini:",squash"` work like in `Decode`, and a `time.Time` is written in RFC 3339 form.
+- In full mode, `parser.Encode` writes a `map[string]string` section value (`{"server":
+  map[string]string{...}}`) as a section like `map[string]any` instead of `server = map[port:8080]`.
