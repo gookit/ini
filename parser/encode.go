@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"time"
 
-	"github.com/gookit/goutil/structs"
 	"github.com/gookit/goutil/timex"
 )
 
@@ -135,18 +135,64 @@ func EncodeWith(v any, opts *EncodeOptions) ([]byte, error) {
 		return encodeLite(vd, opts)
 	default:
 		if vd != nil {
-			// as struct data, use structs.ToMap convert
-			anyMap, err := structs.StructToMap(vd)
-			if err != nil {
-				return nil, err
+			rv := reflect.Indirect(reflect.ValueOf(vd))
+			if rv.Kind() != reflect.Struct {
+				return nil, fmt.Errorf("ini: cannot encode %T as INI, want a map or struct", v)
 			}
-			return encodeFull(anyMap, opts)
+			return encodeFull(structToMap(rv), opts)
 		}
 		return nil, errors.New("ini: invalid data to encode as INI")
 	}
 }
 
+// structToMap collects the exported fields of a struct. Nil pointers are skipped.
+func structToMap(rv reflect.Value) map[string]any {
+	mp := make(map[string]any, rv.NumField())
+	for i := 0; i < rv.NumField(); i++ {
+		sf := rv.Type().Field(i)
+		if sf.PkgPath != "" { // unexported
+			continue
+		}
+
+		name, squash := fieldName(sf)
+		fv := reflect.Indirect(rv.Field(i))
+		if name == "-" || !fv.IsValid() {
+			continue
+		}
+
+		if tv, ok := fv.Interface().(time.Time); ok {
+			mp[name] = tv.Format(time.RFC3339)
+		} else if fv.Kind() != reflect.Struct {
+			mp[name] = fv.Interface()
+		} else if sub := structToMap(fv); squash {
+			for key, val := range sub {
+				mp[key] = val
+			}
+		} else {
+			mp[name] = sub
+		}
+	}
+	return mp
+}
+
+// fieldName returns the key of a struct field. It reads the same tag as the decoder
+// (see TagName), and the "json" tag for a field without it.
+func fieldName(sf reflect.StructField) (name string, squash bool) {
+	tag, ok := sf.Tag.Lookup(TagName)
+	if !ok {
+		tag = sf.Tag.Get("json")
+	}
+
+	name, flags, _ := strings.Cut(tag, ",")
+	if name = strings.TrimSpace(name); name == "" {
+		name = sf.Name
+	}
+	return name, ok && strings.Contains(flags, "squash")
+}
+
 // Encode golang data(map, struct) to INI string.
+//
+// A struct field is written under the name in its "ini" tag, like Decode reads it.
 func Encode(v any) ([]byte, error) { return EncodeWithDefName(v) }
 
 // EncodeWithDefName golang data(map, struct) to INI, can set default section name
