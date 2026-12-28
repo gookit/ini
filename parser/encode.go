@@ -244,6 +244,13 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 		}
 
 		item := data[section]
+		if values, ok := item.(map[string]string); ok {
+			fields := make(map[string]any, len(values))
+			for key, value := range values {
+				fields[key] = value
+			}
+			item = fields
+		}
 		switch tpData := item.(type) {
 		case []int:
 			for _, v := range tpData {
@@ -257,7 +264,6 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 				}
 				buf.WriteString(section + "[] = " + qv + "\n")
 			}
-		// case map[string]string: // is section
 		case map[string]any: // is section
 			if section != defSecName {
 				secBuf.WriteString("[" + section + "]\n")

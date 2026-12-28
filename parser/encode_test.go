@@ -286,6 +286,27 @@ func TestEncodeLiteRoundTrip(t *testing.T) {
 	}
 }
 
+func TestEncodeFullStringMapSections(t *testing.T) {
+	opts := &EncodeOptions{DefSection: "default"}
+	got, err := EncodeWith(map[string]any{
+		"default": map[string]string{"name": "demo"},
+		"server":  map[string]string{"port": "8080", "host": " localhost "},
+	}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := EncodeWith(map[string]any{
+		"default": map[string]any{"name": "demo"},
+		"server":  map[string]any{"port": "8080", "host": " localhost "},
+	}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
 func TestEncodeFullRoundTrip(t *testing.T) {
 	is := assert.New(t)
 	// hits every encoder site: section k-v, section array, def-section k-v, def-section array
