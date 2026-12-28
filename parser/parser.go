@@ -45,6 +45,9 @@ import (
 
 // match: [section]
 var sectionRegex = regexp.MustCompile(`^\[(.*)]$`)
+
+// match: [section] ; comment  (the section name itself holds no ']')
+var sectionCommentRegex = regexp.MustCompile(`^\[([^\]]*)\]\s*([#;].*)$`)
 var commentChars = []byte{'#', ';'}
 
 // TokSection for mark a section
@@ -63,9 +66,25 @@ func IsCommentChar(ch byte) bool {
 // SectionMatcher match section line: [section]
 type SectionMatcher struct{}
 
-// Match section line: [section]
+// sectionToken is a section header token; comment holds a trailing comment
+// written on the header line itself, eg. "[service] ; settings".
+type sectionToken struct {
+	*textscan.StringToken
+	comment string
+}
+
+// Match section line: [section], optionally followed by a comment
 func (m *SectionMatcher) Match(text string, _ textscan.Token) (textscan.Token, error) {
 	line := strings.TrimSpace(text)
+
+	if matched := sectionCommentRegex.FindStringSubmatch(line); matched != nil {
+		section := strings.TrimSpace(matched[1])
+		tok := &sectionToken{
+			StringToken: textscan.NewStringToken(TokSection, section),
+			comment:     strings.TrimSpace(matched[2]),
+		}
+		return tok, nil
+	}
 
 	if matched := sectionRegex.FindStringSubmatch(line); matched != nil {
 		section := strings.TrimSpace(matched[1])
@@ -254,8 +273,11 @@ func (p *Parser) ParseFrom(in *bufio.Scanner) (count int64, err error) {
 		if tok.Kind() == TokSection {
 			section = tok.Value()
 
-			// collect comments
-			if textscan.IsKindToken(textscan.TokComments, ts.PrevToken()) {
+			// collect comments: a comment on the header line itself wins
+			// over one written on the lines above it
+			if st, ok := tok.(*sectionToken); ok && st.comment != "" {
+				p.comments["_sec_"+p.formatName(section)] = st.comment
+			} else if textscan.IsKindToken(textscan.TokComments, ts.PrevToken()) {
 				p.comments["_sec_"+p.formatName(section)] = ts.PrevToken().Value()
 			}
 			continue

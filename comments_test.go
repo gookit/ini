@@ -21,3 +21,14 @@ func TestIni_WriteTo_keepsCommentsWithIgnoreCase(t *testing.T) {
 		assert.StrContains(t, out, want)
 	}
 }
+
+func TestIni_WriteTo_keepsTrailingSectionComment(t *testing.T) {
+	c := ini.New()
+	assert.NoErr(t, c.LoadStrings("[service] ; listening settings\nport = 8080\n"))
+	assert.Eq(t, "8080", c.Get("service.port"))
+
+	buf := &bytes.Buffer{}
+	_, err := c.WriteTo(buf)
+	assert.NoErr(t, err)
+	assert.StrContains(t, buf.String(), "; listening settings\n[service]\nport = 8080")
+}
