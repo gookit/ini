@@ -65,3 +65,7 @@ Unreleased changes:
 - A trailing comment on a section header (`[service] ; listening settings`) is accepted and kept as
   the section's comment, which `WriteTo` writes above the header; a section name containing `]` still
   works, and trailing text that is not a comment is still rejected.
+- `parser.Encode` wrote floats with `fmt.Sprint`, so a JSON-decoded `1000000` became `1e+06` and
+  could not be read back as an integer, and `nil` became `<nil>`. Floats are written with
+  `strconv.FormatFloat(..., 'f', -1, bits)` (no exponent) and `nil` as an empty value, including in
+  sections and lists; values with a `String()` method keep using it.
