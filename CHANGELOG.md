@@ -56,3 +56,9 @@ Unreleased changes:
   `ini:",squash"` work like in `Decode`, and a `time.Time` is written in RFC 3339 form.
 - In full mode, `parser.Encode` writes a `map[string]string` section value (`{"server":
   map[string]string{...}}`) as a section like `map[string]any` instead of `server = map[port:8080]`.
+- Any map with string keys is written as a section now, not only `map[string]any` and
+  `map[string]string`: `map[string]int`, `map[string][]string`, named string key types and struct
+  map fields round-trip through `Encode`/`Decode` instead of being written as `map[...]` text.
+- A trailing comment on a section header (`[service] ; listening settings`) is accepted and kept as
+  the section's comment, which `WriteTo` writes above the header; a section name containing `]` still
+  works, and trailing text that is not a comment is still rejected.
