@@ -3,7 +3,7 @@ package parser
 import (
 	"testing"
 
-	"github.com/gookit/goutil/testutil/assert"
+	"github.com/gookit/goutil/x/assert"
 )
 
 func TestEncode_typedMapSections(t *testing.T) {
