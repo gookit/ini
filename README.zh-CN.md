@@ -29,6 +29,10 @@ INI格式内容解析; 使用INI格式作为配置，配置数据的加载，管
 
 子包 `parser` - 实现了解析 `INI` 格式内容为 Go 数据
 
+同时使用 `parser.IgnoreCase` 和 `parser.WithDefSection("Main")` 时，精简模式和完整模式下的
+`p.Decode(&cfg)` 都会将文件开头的 `Port = 80` 映射到 `cfg.Port`。在完整模式下启用
+`parser.NoDefSection` 后，`"port"` 也会出现在 `p.FullData()` 的顶层。
+
 ### [Dotenv](./dotenv)
 
 子包 `dotenv` - 提供了加载解析 `.env` 文件数据为ENV环境变量
