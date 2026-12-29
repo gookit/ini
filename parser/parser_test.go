@@ -370,3 +370,33 @@ func TestParser_repeatedKeyInDefSection(t *testing.T) {
 	assert.NoErr(t, Decode([]byte("tags = a\ntags[] = b"), &st))
 	assert.Eq(t, []string{"a", "b"}, st.Tags)
 }
+
+func TestParser_ignoreCaseCustomDefaultSection(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		mode parseMode
+		flat bool
+	}{
+		{"lite", ModeLite, false},
+		{"full", ModeFull, false},
+		{"full without default section", ModeFull, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			p := New(WithParseMode(tt.mode), WithDefSection("Main")).WithOptions(IgnoreCase)
+			p.NoDefSection = tt.flat
+			assert.NoErr(t, p.ParseString("Port = 80\n[Web]\nPort = 81"))
+
+			var cfg struct {
+				Port int
+				Web  struct{ Port int }
+			}
+			assert.NoErr(t, p.Decode(&cfg))
+			assert.Eq(t, 80, cfg.Port)
+			assert.Eq(t, 81, cfg.Web.Port)
+			assert.Eq(t, "Main", p.DefSection)
+			if tt.flat {
+				assert.Eq(t, "80", p.FullData()["port"])
+			}
+		})
+	}
+}

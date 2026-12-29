@@ -43,6 +43,9 @@ Unreleased changes:
 - With `IgnoreCase`, parsing a file without a section name lowercased the default section even when
   a custom `DefSection` (eg. `Main`) was configured, so an unqualified `Get` missed the values.
   The configured default-section name is kept while named sections are still folded.
+- With `IgnoreCase` and a mixed-case `DefSection` such as `Main`, the standalone parser now
+  decodes default keys into top-level fields in both modes. In full mode, `NoDefSection`
+  now flattens those keys instead of nesting them under `main`.
 - With a multi-character `SectionSep` (eg. `::`), `formatKey` trimmed individual separator
   characters, so a key ending in a single `:` lost it and could overwrite a different key. It trims
   only complete separators now.

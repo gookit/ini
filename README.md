@@ -29,6 +29,10 @@
 
 Package `parser` is a Parser for parse INI format content to golang data
 
+With `parser.IgnoreCase` and `parser.WithDefSection("Main")`, `p.Decode(&cfg)`
+maps a leading `Port = 80` to `cfg.Port` in both lite and full modes. In full mode,
+`parser.NoDefSection` also puts `"port"` at the top level of `p.FullData()`.
+
 ### [Dotenv](./dotenv)
 
 Package `dotenv` that supports importing ENV data from files (eg `.env`)

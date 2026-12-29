@@ -220,9 +220,6 @@ func (p *Parser) ParseReader(r io.Reader) (err error) {
 
 // init parser
 func (p *Parser) init() {
-	// if p.IgnoreCase {
-	// 	p.DefSection = strings.ToLower(p.DefSection)
-	// }
 	p.comments = make(map[string]string)
 
 	if p.ParseMode == ModeFull {
@@ -335,9 +332,7 @@ func (p *Parser) collectValue(section, key, val string, isSlice bool) {
 }
 
 func (p *Parser) collectFullValue(section, key, val string, isSlice bool) {
-	defSec := p.DefSection
-	// p.NoDefSection and current section is default section
-	if p.NoDefSection && section == defSec {
+	if p.NoDefSection && section == p.formatName(p.DefSection) {
 		// merge a repeated key the same way as in other sections
 		switch cv := p.fullData[key].(type) {
 		case nil:
@@ -429,16 +424,18 @@ func (p *Parser) Decode(ptr any) error { return p.MapStruct(ptr) }
 
 // MapStruct mapping the parsed data to struct ptr
 func (p *Parser) MapStruct(ptr any) (err error) {
+	defSec := p.formatName(p.DefSection)
+
 	// mapping for full mode data
 	if p.ParseMode == ModeFull {
 		if p.NoDefSection {
 			return internal.MapStruct(p.TagName, p.fullData, ptr)
 		}
-		return internal.FullToStruct(p.TagName, p.DefSection, p.fullData, ptr)
+		return internal.FullToStruct(p.TagName, defSec, p.fullData, ptr)
 	}
 
 	// mapping for lite mode data
-	return internal.LiteToStruct(p.TagName, p.DefSection, p.liteData, ptr)
+	return internal.LiteToStruct(p.TagName, defSec, p.liteData, ptr)
 }
 
 /*************************************************************
