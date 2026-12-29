@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -284,7 +285,7 @@ func encodeFull(data map[string]any, opts *EncodeOptions) (out []byte, err error
 				break
 			}
 
-			qv, qErr := quoteValue(fmt.Sprint(tpData))
+			qv, qErr := quoteValue(valueText(tpData))
 			if qErr != nil {
 				return nil, qErr
 			}
@@ -360,7 +361,7 @@ func writeAnyMap(buf *bytes.Buffer, data map[string]any) error {
 				continue
 			}
 
-			qv, qErr := quoteValue(fmt.Sprint(tpData))
+			qv, qErr := quoteValue(valueText(tpData))
 			if qErr != nil {
 				return qErr
 			}
@@ -384,13 +385,32 @@ func writeArray(buf *bytes.Buffer, key string, v any) (bool, error) {
 	}
 
 	for i := 0; i < rv.Len(); i++ {
-		qv, qErr := quoteValue(fmt.Sprint(rv.Index(i).Interface()))
+		qv, qErr := quoteValue(valueText(rv.Index(i).Interface()))
 		if qErr != nil {
 			return true, qErr
 		}
 		buf.WriteString(key + "[] = " + qv + "\n")
 	}
 	return true, nil
+}
+
+// valueText returns the text of a single value. fmt.Sprint writes a float like
+// 1000000 as "1e+06", which cannot be read back as an integer, and nil as "<nil>".
+// A JSON decoder returns every number as a float64.
+func valueText(v any) string {
+	if v == nil {
+		return ""
+	}
+	if _, ok := v.(fmt.Stringer); ok {
+		return fmt.Sprint(v)
+	}
+
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Float32, reflect.Float64:
+		return strconv.FormatFloat(rv.Float(), 'f', -1, rv.Type().Bits())
+	}
+	return fmt.Sprint(v)
 }
 
 func encodeLite(data map[string]map[string]string, opts *EncodeOptions) (out []byte, err error) {
