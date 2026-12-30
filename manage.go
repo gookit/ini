@@ -351,7 +351,7 @@ func (c *Ini) setSection(name string, values map[string]string) (err error) {
 		return
 	}
 
-	c.data[name] = values
+	c.data[name] = copySection(values)
 	return
 }
 
@@ -372,7 +372,7 @@ func (c *Ini) NewSection(name string, values map[string]string) (err error) {
 	for key := range values {
 		delete(c.rawBak, rawValueKey{name, key})
 	}
-	c.data[name] = values
+	c.data[name] = copySection(values)
 	return
 }
 

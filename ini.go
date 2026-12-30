@@ -245,7 +245,11 @@ func (c *Ini) LoadData(data map[string]Section) (err error) {
 		data = normalized
 	}
 	if len(c.data) == 0 {
-		c.data = data
+		// Later writes must not change the caller's maps.
+		c.data = make(map[string]Section, len(data))
+		for name, sec := range data {
+			c.data[name] = copySection(sec)
+		}
 		return
 	}
 
@@ -396,6 +400,19 @@ func (c *Ini) formatKey(key string) string {
 	}
 
 	return key
+}
+
+// copySection copies the values of a section. A nil section stays nil.
+func copySection(src map[string]string) map[string]string {
+	if src == nil {
+		return nil
+	}
+
+	dst := make(map[string]string, len(src))
+	for key, val := range src {
+		dst[key] = val
+	}
+	return dst
 }
 
 func mapKeyToLower(src map[string]string) map[string]string {
