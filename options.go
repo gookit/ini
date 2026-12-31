@@ -26,6 +26,7 @@ type Options struct {
 	// DefSection default section name. default "__default", it's allow empty string.
 	DefSection string
 	// SectionSep sep char for split key path. default ".", use like "section.subKey"
+	// Set it to an empty string to turn the key paths off, then all keys are read from the default section.
 	SectionSep string
 }
 
