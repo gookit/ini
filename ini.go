@@ -375,8 +375,8 @@ func (c *Ini) splitSectionAndKey(key string) (string, string) {
 	// default find from default Section
 	name := c.opts.DefSection
 
-	// get val by path. eg "log.dir"
-	if strings.Contains(key, sep) {
+	// get val by path. eg "log.dir". An empty separator turns the key paths off
+	if sep != "" && strings.Contains(key, sep) {
 		ss := strings.SplitN(key, sep, 2)
 		name, key = strings.TrimSpace(ss[0]), strings.TrimSpace(ss[1])
 	}
