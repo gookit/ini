@@ -148,7 +148,8 @@ func (c *Ini) WithOptions(opts ...func(*Options)) {
 		panic("ini: cannot set options after data has been load")
 	}
 
-	// apply options
+	// Rebuild the variable pattern on the next load in case the delimiters or section separator change.
+	c.varRegex = nil
 	for _, opt := range opts {
 		opt(c.opts)
 	}

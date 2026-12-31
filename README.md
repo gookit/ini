@@ -274,6 +274,9 @@ cfg.WithOptions(ini.ParseEnv, ini.ParseVar, func (opts *Options) {
 })
 ```
 
+Call `WithOptions` while the instance is empty. After `Reset()`, you can change
+`VarOpen`, `VarClose` or `SectionSep` before loading new data with `ParseVar`.
+
 ## Dotenv
 
 Package `dotenv` that supports importing data from files (eg `.env`) to ENV

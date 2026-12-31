@@ -268,6 +268,9 @@ cfg.WithOptions(ini.ParseEnv,ini.ParseVar, func (opts *Options) {
 })
 ```
 
+请在实例为空时调用 `WithOptions`。启用 `ParseVar` 后，可以在 `Reset()` 后修改
+`VarOpen`、`VarClose` 或 `SectionSep`，再加载新数据。
+
 ## Dotenv
 
 Package `dotenv` that supports importing data from files (eg `.env`) to ENV

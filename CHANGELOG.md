@@ -4,6 +4,8 @@ title: Changelog
 
 Unreleased changes:
 
+- With `ParseVar` enabled, changing `VarOpen`, `VarClose` or `SectionSep` via `WithOptions`
+  after a reset or an empty load now takes effect on the next load.
 - `LoadData` stored the caller's section maps directly, and `SetSection`/`NewSection` assigned the passed map, so later `Set`, `Delete` or load changes also modified the caller's map (and every other Ini that loaded it). The sections are copied now; a nil section stays nil. (#151)
 - Comments of every loaded source are kept now: `ini` replaced the comment map on each load, so an
   override file dropped the comments of the base file in `WriteTo` output. Comments are merged across
