@@ -370,3 +370,28 @@ func TestEncodeSectionNameInjection(t *testing.T) {
 	assert.NoErr(t, err)
 	assert.Contains(t, string(out), "[sec]")
 }
+
+// TestEncodeKeyInjection a key that holds a line break used to be written
+// verbatim, so the rest of the key was read back as INI text of its own.
+func TestEncodeKeyInjection(t *testing.T) {
+	bad := "name = bob\n[evil]\nadmin"
+
+	for _, tc := range []struct {
+		name string
+		data any
+	}{
+		{"lite section", map[string]map[string]string{"app": {bad: "true"}}},
+		{"full section", map[string]any{"app": map[string]any{bad: "true"}}},
+		{"carriage return", map[string]map[string]string{"app": {"bad\r[evil]": "true"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := EncodeWith(tc.data, nil)
+			assert.True(t, errors.Is(err, ErrUnsafeKey), "err: %v", err)
+		})
+	}
+
+	// a plain key still encodes
+	out, err := EncodeLite(map[string]map[string]string{"app": {"name": "bob"}})
+	assert.NoErr(t, err)
+	assert.Contains(t, string(out), "name = bob")
+}

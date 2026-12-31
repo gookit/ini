@@ -313,6 +313,19 @@ func checkSectionName(section string) error {
 	return nil
 }
 
+// ErrUnsafeKey reports a key that cannot be written as an INI key: a line
+// break ends the key early, so the rest of the key is read as INI text and
+// can add sections and keys of its own.
+var ErrUnsafeKey = errors.New("ini: key cannot be written safely")
+
+// checkKey rejects a key that would end its line early on reload.
+func checkKey(key string) error {
+	if strings.ContainsAny(key, "\r\n") {
+		return fmt.Errorf("%w: %q", ErrUnsafeKey, key)
+	}
+	return nil
+}
+
 // toAnyMap converts a map with string keys of any other value type, like
 // map[string]string or map[string]int, so that it is written as a section.
 func toAnyMap(v any) (map[string]any, bool) {
@@ -338,6 +351,9 @@ func writeAnyMap(buf *bytes.Buffer, data map[string]any) error {
 	sort.Strings(sortedKeys)
 
 	for _, key := range sortedKeys {
+		if err := checkKey(key); err != nil {
+			return err
+		}
 		item := data[key]
 		switch tpData := item.(type) {
 		case []int:
@@ -480,6 +496,9 @@ func writeStrMap(buf *bytes.Buffer, strMap map[string]string, section string, op
 
 	sort.Strings(sortedKeys)
 	for _, key := range sortedKeys {
+		if err := checkKey(key); err != nil {
+			return err
+		}
 		value := strMap[key]
 		keyPath := section + "_" + key
 		// add comments
