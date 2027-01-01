@@ -45,10 +45,11 @@ type rawValueKey struct {
 
 // Ini config data manager
 type Ini struct {
-	err  error
-	opts *Options
-	lock sync.RWMutex
-	data map[string]Section
+	errMu sync.Mutex // conversion errors can change even in readonly mode
+	err   error
+	opts  *Options
+	lock  sync.RWMutex
+	data  map[string]Section
 	// regex for match user var. eg: %(VAR_NAME)s
 	varRegex *regexp.Regexp
 	// backup raw value line map, use for encode export.
@@ -336,7 +337,7 @@ func (c *Ini) Delete(key string) (ok bool) {
 
 // Reset all loaded data
 func (c *Ini) Reset() {
-	c.err = nil
+	c.setConversionError(nil)
 	c.data = make(map[string]Section)
 	c.rawBak = make(map[rawValueKey]string, 6)
 	c.comments = nil
@@ -361,8 +362,16 @@ func (c *Ini) Data() map[string]Section {
 // Error get
 func Error() error { return dc.Error() }
 
-// Error get
+func (c *Ini) setConversionError(err error) {
+	c.errMu.Lock()
+	c.err = err
+	c.errMu.Unlock()
+}
+
+// Error returns the last conversion error since Reset.
 func (c *Ini) Error() error {
+	c.errMu.Lock()
+	defer c.errMu.Unlock()
 	return c.err
 }
 

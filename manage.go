@@ -123,7 +123,7 @@ func (c *Ini) Uint(key string, defVal ...uint) (value uint) {
 	}
 	parsed, err := strconv.ParseUint(strings.TrimPrefix(rawVal, "+"), 10, strconv.IntSize)
 	if err != nil {
-		c.err = err
+		c.setConversionError(err)
 		return
 	}
 	return uint(parsed)
@@ -151,7 +151,7 @@ func (c *Ini) tryInt64(key string, bitSize int) (value int64, ok bool) {
 
 	value, err := strconv.ParseInt(strVal, 10, bitSize)
 	if err != nil {
-		c.err = err
+		c.setConversionError(err)
 	}
 	return
 }
@@ -175,7 +175,7 @@ func (c *Ini) Bool(key string, defVal ...bool) (value bool) {
 	var err error
 	value, err = strutil.ToBool(rawVal)
 	if err != nil {
-		c.err = err
+		c.setConversionError(err)
 	}
 
 	return
