@@ -98,7 +98,8 @@ func (m *SectionMatcher) Match(text string, _ textscan.Token) (textscan.Token, e
 // Parser definition for parse INI content.
 type Parser struct {
 	*Options
-	// parsed bool
+	// collectorMode is the mode whose data map was initialized for the last parse.
+	collectorMode parseMode
 
 	// comments map, key is name
 	comments map[string]string
@@ -221,19 +222,15 @@ func (p *Parser) ParseReader(r io.Reader) (err error) {
 // init parser
 func (p *Parser) init() {
 	p.comments = make(map[string]string)
+	p.collectorMode = p.ParseMode
+	if p.Collector == nil {
+		p.Collector = p.collectByMode
+	}
 
-	if p.ParseMode == ModeFull {
+	if p.collectorMode == ModeFull {
 		p.fullData = make(map[string]any)
-
-		if p.Collector == nil {
-			p.Collector = p.collectFullValue
-		}
 	} else {
 		p.liteData = make(map[string]map[string]string)
-
-		if p.Collector == nil {
-			p.Collector = p.collectLiteValue
-		}
 	}
 }
 
@@ -329,6 +326,14 @@ func (p *Parser) collectValue(section, key, val string, isSlice bool) {
 	}
 
 	p.Collector(section, key, val, isSlice)
+}
+
+func (p *Parser) collectByMode(section, key, val string, isSlice bool) {
+	if p.collectorMode == ModeFull {
+		p.collectFullValue(section, key, val, isSlice)
+	} else {
+		p.collectLiteValue(section, key, val, isSlice)
+	}
 }
 
 func (p *Parser) collectFullValue(section, key, val string, isSlice bool) {
