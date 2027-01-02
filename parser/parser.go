@@ -224,16 +224,8 @@ func (p *Parser) init() {
 
 	if p.ParseMode == ModeFull {
 		p.fullData = make(map[string]any)
-
-		if p.Collector == nil {
-			p.Collector = p.collectFullValue
-		}
 	} else {
 		p.liteData = make(map[string]map[string]string)
-
-		if p.Collector == nil {
-			p.Collector = p.collectLiteValue
-		}
 	}
 }
 
@@ -328,7 +320,14 @@ func (p *Parser) collectValue(section, key, val string, isSlice bool) {
 		val = strings.ReplaceAll(val, `\n`, "\n")
 	}
 
-	p.Collector(section, key, val, isSlice)
+	// Keep Collector for user callbacks so the default follows the current parse mode.
+	if p.Collector != nil {
+		p.Collector(section, key, val, isSlice)
+	} else if p.ParseMode == ModeFull {
+		p.collectFullValue(section, key, val, isSlice)
+	} else {
+		p.collectLiteValue(section, key, val, isSlice)
+	}
 }
 
 func (p *Parser) collectFullValue(section, key, val string, isSlice bool) {
