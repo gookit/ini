@@ -150,3 +150,31 @@ func TestParserReuseWithCustomCollector(t *testing.T) {
 		t.Errorf("clearing the collector did not restore default: %#v, want %#v", p.FullData(), wantData)
 	}
 }
+
+func TestParserReuseWithWrappedDefaultCollector(t *testing.T) {
+	p := parser.NewLite()
+	if err := p.ParseString("key = initial"); err != nil {
+		t.Fatal(err)
+	}
+	collect := p.Collector
+	if collect == nil {
+		t.Fatal("default Collector is nil after parsing")
+	}
+
+	p.ParseMode = parser.ModeFull
+	// Until the next parse, the default still collects into the initialized data.
+	collect("s", "before", "next", false)
+	if got := p.LiteSection("s")["before"]; got != "next" {
+		t.Fatalf("saved collector wrote %q, want next", got)
+	}
+	p.Collector = func(section, key, val string, isSlice bool) {
+		collect(section, key, "wrapped-"+val, isSlice)
+	}
+	if err := p.ParseString("[s]\nitems[] = next"); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"s": map[string]any{"items": []string{"wrapped-next"}}}
+	if got := p.FullData(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("wrapped default collected %#v, want %#v", got, want)
+	}
+}
