@@ -396,7 +396,7 @@ func writeArray(buf *bytes.Buffer, key string, v any) (bool, error) {
 
 // valueText returns the text of a single value. fmt.Sprint writes a float like
 // 1000000 as "1e+06", which cannot be read back as an integer, and nil as "<nil>".
-// A JSON decoder returns every number as a float64.
+// A JSON decoder returns every number as a float64. A []byte is written as its text.
 func valueText(v any) string {
 	if v == nil {
 		return ""
@@ -409,6 +409,11 @@ func valueText(v any) string {
 	switch rv.Kind() {
 	case reflect.Float32, reflect.Float64:
 		return strconv.FormatFloat(rv.Float(), 'f', -1, rv.Type().Bits())
+	case reflect.Slice:
+		// a []byte holds text. fmt.Sprint writes it as a list of numbers: "[104 105]"
+		if rv.Type().Elem().Kind() == reflect.Uint8 {
+			return string(rv.Bytes())
+		}
 	}
 	return fmt.Sprint(v)
 }
